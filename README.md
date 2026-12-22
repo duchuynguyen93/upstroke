@@ -3,6 +3,8 @@
 Mechanical keyboard sounds for every key you press, with as little delay as the hardware allows.
 macOS first; the core is portable Rust.
 
+**Guide and FAQ:** [English](docs/guide.md) · [Tiếng Việt](docs/guide.vi.md)
+
 > Chú thích: dự án này ra đời để phục vụ việc combat với 2 thằng đồng nghiệp là fan của Man Đần =))
 
 ![Upstroke, dark](docs/screenshots/dark.png)
