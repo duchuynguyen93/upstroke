@@ -41,6 +41,19 @@ macOS asks for **Input Monitoring** because the app must know when a key goes do
 only to pick a sound and to light the key in its own window. Nothing is stored, logged or sent;
 there is no network code. In password fields macOS hides keys from every app, so there is no sound there.
 
+## Install (macOS 12 or later, Apple silicon and Intel)
+
+Download the `.dmg` from [Releases](https://github.com/duchuynguyen93/upstroke/releases) and drag Upstroke into Applications.
+
+The app is not notarised by Apple, so macOS blocks it the first time. Either:
+
+- open it once, then go to System Settings > Privacy & Security, scroll down and press **Open Anyway**; or
+- run `xattr -dr com.apple.quarantine /Applications/Upstroke.app`. This skips the macOS check, so do it only
+  for a download you trust.
+
+Then press **Allow** in the app and turn Upstroke on under Input Monitoring. After an update macOS may
+ask for this permission again.
+
 ## Build
 
 ```sh
