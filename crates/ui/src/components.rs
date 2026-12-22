@@ -2,6 +2,7 @@
 
 mod banner;
 mod button;
+mod chip;
 mod dialog;
 mod field_row;
 mod keyboard;
@@ -12,6 +13,7 @@ mod switch;
 
 pub use banner::Banner;
 pub use button::{Button, ButtonKind, IconButton};
+pub use chip::Chip;
 pub use dialog::{Dialog, DialogButtons};
 pub use field_row::FieldRow;
 pub use keyboard::{Cap, Keyboard};

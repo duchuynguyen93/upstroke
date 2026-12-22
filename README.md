@@ -18,6 +18,7 @@ macOS first; the core is portable Rust.
 - Synthesised switches are fully tunable: switch type, click, spring, scratch, plate and keycap
   material, foam, case, stabiliser rattle. Everything also has pitch, tail, tone, release,
   variation, typing dynamics, stereo width and room.
+- Listen test that types for you, A/B compare, and a one-slider bass boost for laptop speakers.
 - Imports Mechvibes packs, or any folder with `press/` and `release/` audio files.
 - Lives in the menu bar; can go quiet while the microphone is in use.
 

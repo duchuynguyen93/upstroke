@@ -137,6 +137,8 @@ pub struct Mix {
     pub width: f32,
     /// Room reflections.
     pub room: f32,
+    /// Extra weight for laptop speakers; 0 = off.
+    pub thump: f32,
     /// Recorded sounds start at the loud contact instead of the light touch 10-35 ms before it.
     pub tight: bool,
 }
@@ -154,6 +156,7 @@ impl Default for Mix {
             dynamics: 0.4,
             width: 0.5,
             room: 0.12,
+            thump: 0.0,
             tight: true,
         }
     }
@@ -231,6 +234,12 @@ impl Sound {
         ] {
             unit(v);
         }
+        // Off, not half way, when the value is nonsense.
+        m.thump = if m.thump.is_finite() {
+            m.thump.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         for v in [&mut m.pitch, &mut m.bass, &mut m.mid, &mut m.treble] {
             within(v, 12.0);
         }

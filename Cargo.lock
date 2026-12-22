@@ -7207,7 +7207,7 @@ checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
 
 [[package]]
 name = "upstroke-app"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "dirs 6.0.0",
  "env_logger",
@@ -7226,7 +7226,7 @@ dependencies = [
 
 [[package]]
 name = "upstroke-engine"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cpal",
  "env_logger",
@@ -7240,7 +7240,7 @@ dependencies = [
 
 [[package]]
 name = "upstroke-platform"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libc",
  "log",
@@ -7260,7 +7260,7 @@ dependencies = [
 
 [[package]]
 name = "upstroke-probe"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cpal",
  "libc",
@@ -7271,7 +7271,7 @@ dependencies = [
 
 [[package]]
 name = "upstroke-sound"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "parking_lot",
  "serde",
@@ -7283,7 +7283,7 @@ dependencies = [
 
 [[package]]
 name = "upstroke-ui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gpui-kit",
 ]

@@ -32,12 +32,22 @@ Bấm một tiếng ở cột trái để nghe và dùng luôn.
 
 Bấm đúp vào một thanh trượt để đưa nó về mức ban đầu. **Đặt lại** trả cả tiếng về như cũ. **Lưu thành…** cất bản đã chỉnh vào nhóm Tiếng của tôi.
 
+### Nghe thử và so sánh
+
+- **Nghe thử:** app tự gõ câu mẫu liên tục. Trong lúc đó bạn cứ đổi tiếng hoặc kéo thanh chỉnh để nghe khác biệt. Bạn gõ phím thì nó tự dừng, 2 giây sau chạy tiếp.
+- **So sánh:** tiếng đang dùng thành A, rồi chọn B ở cột trái. App phát luân phiên từng câu; tắt **Luân phiên** để tự bấm chuyển A hoặc B. Bấm dấu × để kết thúc và giữ tiếng đang nghe.
+
+### Loa laptop thiếu trầm?
+
+Kéo **Đầm cho loa laptop** trong thẻ Chỉnh âm. Thử 50% trước. Nếu nghe rè thì giảm Âm trầm hoặc âm lượng.
+
 ### Vài công thức
 
 | Muốn | Làm |
 |---|---|
 | Trầm, đầm | Chọn *Thock trầm*. Cao độ −3, Âm trầm +9, Âm giữa −2, Âm cao −8 |
 | Đầm hết cỡ | Như trên nhưng Cao độ −6, Âm trầm +12, Âm giữa −4, Âm cao −10, Độ ngân 60% |
+| Đầm nhanh, một thanh | Đầm cho loa laptop 60–100% |
 | Đỡ chói | Giảm Âm cao |
 | Khô, gọn | Giảm Độ ngân và Vang phòng |
 | Chỉ kêu khi nhấn | Kéo Tiếng nhả phím về 0 |
@@ -128,7 +138,7 @@ macOS giấu phím với mọi ứng dụng khi bạn đang ở ô mật khẩu.
 
 ### Tiếng bị rè hoặc đứt quãng?
 
-Chọn **Cân bằng · 128** trong thẻ Đầu ra. Nếu đã tăng Âm trầm nhiều thì giảm bớt.
+Chọn **Cân bằng · 128** trong thẻ Đầu ra. Nếu đã tăng Âm trầm hoặc Đầm cho loa laptop nhiều thì giảm bớt.
 
 ### Người họp cùng có nghe thấy không?
 

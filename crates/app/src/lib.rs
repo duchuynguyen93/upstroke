@@ -7,12 +7,14 @@ mod args;
 mod assets;
 mod board;
 mod catalog;
+mod compare;
 mod demo;
 mod dialogs;
 mod header;
 mod knobs;
 mod latency;
 mod listen;
+mod listen_test;
 mod menus;
 mod model;
 mod os;
@@ -68,7 +70,10 @@ pub fn run() {
         })
         .detach();
         cx.on_app_quit(move |cx| {
-            model.update(cx, |m, _| m.save_now());
+            model.update(cx, |m, _| {
+                m.stop_listening();
+                m.save_now();
+            });
             std::future::ready(())
         })
         .detach();

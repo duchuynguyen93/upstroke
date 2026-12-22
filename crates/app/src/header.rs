@@ -20,6 +20,15 @@ impl MainView {
         let enabled = m.settings.enabled;
         let weak = cx.weak_entity();
         let (reset, power) = (self.model.clone(), self.model.clone());
+        let (listen, compare) = (self.model.clone(), self.model.clone());
+        let listening = m.listening();
+        let comparing = m.compare.is_some();
+        let playable = m.can_listen_test();
+        let (listen_icon, listen_label) = if listening {
+            ("square", t.listen_stop)
+        } else {
+            ("play", t.listen_start)
+        };
         div()
             .h(theme::HEADER_H)
             .flex_none()
@@ -65,9 +74,23 @@ impl MainView {
                     .disabled(!modified)
                     .on_click(move |_, _, cx| reset.update(cx, |m, cx| m.reset_sound(cx))),
             )
+            .child(
+                Button::new("listen", listen_label)
+                    .icon(listen_icon)
+                    .disabled(!listening && !playable)
+                    .on_click(move |_, _, cx| listen.update(cx, |m, cx| m.toggle_listening(cx))),
+            )
+            .child(
+                // Also the way out when a banner hides the compare row.
+                Button::new("compare", t.compare)
+                    .disabled(!comparing && !playable)
+                    .on_click(move |_, _, cx| compare.update(cx, |m, cx| m.toggle_compare(cx))),
+            )
             .child(self.drag_area("drag-header", cx))
             .child(
                 div()
+                    .flex_none()
+                    .whitespace_nowrap()
                     .text_role(Role::Caption)
                     .child(if enabled { t.on } else { t.off }),
             )

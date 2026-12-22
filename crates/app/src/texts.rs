@@ -105,6 +105,7 @@ strings! {
     bar_window: "Cửa sổ", "Window";
     bar_minimise: "Thu nhỏ", "Minimise";
     bar_close: "Đóng cửa sổ", "Close Window";
+    bar_help: "Trợ giúp", "Help";
 
     tray_tooltip: "Upstroke: tiếng bàn phím cơ", "Upstroke: keyboard sounds";
     tray_enabled: "Bật tiếng", "Sounds on";
@@ -126,6 +127,12 @@ strings! {
     modified: "Đã chỉnh", "Modified";
     on: "Đang bật", "On";
     off: "Đang tắt", "Off";
+    listen_start: "Nghe thử", "Listen";
+    listen_stop: "Dừng", "Stop";
+    compare: "So sánh", "Compare";
+    compare_alternate: "Luân phiên", "Alternate";
+    compare_end: "Kết thúc so sánh", "End";
+    compare_pick_b: "Chọn một tiếng bên trái", "Pick a sound on the left";
     reset_hint: "Bấm đúp để đặt lại", "Double-click to reset";
 
     st_ready: "Sẵn sàng", "Ready";
@@ -180,6 +187,7 @@ strings! {
     k_hollow: "Độ rỗng vỏ", "Hollow case";
     k_foam: "Foam tiêu âm", "Foam";
     k_rattle: "Rung stab", "Stabiliser rattle";
+    k_thump: "Đầm cho loa laptop", "Laptop thump";
     k_pitch: "Cao độ", "Pitch";
     k_decay: "Độ ngân", "Decay";
     k_bass: "Âm trầm", "Bass";
@@ -216,6 +224,8 @@ strings! {
     about: "Giới thiệu", "About";
     attribution: "Âm thu thật lấy từ Mechvibes (https://mechvibes.com), giấy phép CC BY 4.0.", "Recorded sounds from Mechvibes (https://mechvibes.com), CC BY 4.0.";
     licences: "Giấy phép", "Licences";
+    guide_faq: "Hướng dẫn và hỏi đáp", "Guide and FAQ";
+    guide: "Hướng dẫn", "Guide";
 
     dlg_save_title: "Lưu thành tiếng mới", "Save as a new sound";
     dlg_rename_title: "Đổi tên", "Rename";
@@ -241,6 +251,24 @@ mod tests {
         for id in upstroke_sound::presets::IDS {
             let (name, desc) = preset(id);
             assert!(name != id && !desc.is_empty(), "{id}");
+        }
+    }
+
+    #[test]
+    fn the_guide_opens_in_the_app_language() {
+        // No other test changes the language.
+        for (lang, page, part) in [
+            (Lang::En, "guide.md", "#import-a-sound-pack"),
+            (
+                Lang::Vi,
+                "guide.vi.md",
+                "#nh%E1%BA%ADp-g%C3%B3i-ti%E1%BA%BFng",
+            ),
+        ] {
+            set_lang(lang);
+            assert!(guide_url(false).ends_with(page));
+            assert!(guide_url(true).ends_with(&format!("{page}{part}")));
+            assert!(guide_url(true).is_ascii());
         }
     }
 

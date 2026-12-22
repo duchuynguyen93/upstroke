@@ -32,12 +32,22 @@ Click a sound on the left to hear it and use it.
 
 Double-click a slider to put it back. **Reset** restores the whole sound. **Save as…** keeps your version under My sounds.
 
+### Listen and compare
+
+- **Listen:** the app types sample sentences over and over. Change the sound or move sliders meanwhile to hear the difference. It pauses when you type and goes on 2 seconds later.
+- **Compare:** the current sound becomes A; pick B on the left. The app takes turns, one sentence each; turn **Alternate** off to switch between A and B yourself. Press × to finish and keep the sound you are hearing.
+
+### Not enough bass from laptop speakers?
+
+Raise **Laptop thump** in the Mix tab. Try 50% first. If it distorts, lower Bass or the volume.
+
 ### Some recipes
 
 | You want | Do this |
 |---|---|
 | Deep and heavy | Pick *Deep thock*. Pitch −3, Bass +9, Mid −2, Treble −8 |
 | As deep as it goes | The same, with Pitch −6, Bass +12, Mid −4, Treble −10, Decay 60% |
+| Quick weight, one slider | Laptop thump 60–100% |
 | Less harsh | Lower Treble |
 | Short and dry | Lower Decay and Room |
 | Sound on press only | Set Key release to 0 |
@@ -128,7 +138,7 @@ macOS hides keys from every app while you are in a password field. That is a goo
 
 ### The sound crackles or breaks up
 
-Choose **Balanced · 128** in the Output tab. If you raised Bass a lot, lower it a little.
+Choose **Balanced · 128** in the Output tab. If you raised Bass or Laptop thump a lot, lower it a little.
 
 ### Can people in a call hear it?
 

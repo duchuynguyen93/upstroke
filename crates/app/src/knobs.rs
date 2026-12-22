@@ -15,6 +15,7 @@ pub enum Knob {
     Hollow,
     Foam,
     Rattle,
+    Thump,
     Pitch,
     Decay,
     Bass,
@@ -36,7 +37,8 @@ pub const SWITCH: [Knob; 5] = [
     Knob::Scratch,
 ];
 pub const BOARD: [Knob; 4] = [Knob::Body, Knob::Hollow, Knob::Foam, Knob::Rattle];
-pub const MIX: [Knob; 10] = [
+pub const MIX: [Knob; 11] = [
+    Knob::Thump,
     Knob::Pitch,
     Knob::Decay,
     Knob::Bass,
@@ -85,6 +87,7 @@ impl Knob {
     pub fn get(self, sound: &Sound, volume: f32) -> Option<f32> {
         let m = &sound.mix;
         Some(match self {
+            Self::Thump => m.thump,
             Self::Pitch => m.pitch,
             Self::Decay => m.decay,
             Self::Bass => m.bass,
@@ -107,6 +110,7 @@ impl Knob {
     pub fn set(self, sound: &mut Sound, v: f32) {
         let m = &mut sound.mix;
         match self {
+            Self::Thump => m.thump = v,
             Self::Pitch => m.pitch = v,
             Self::Decay => m.decay = v,
             Self::Bass => m.bass = v,
@@ -157,6 +161,7 @@ impl Knob {
             Self::Hollow => t.k_hollow,
             Self::Foam => t.k_foam,
             Self::Rattle => t.k_rattle,
+            Self::Thump => t.k_thump,
             Self::Pitch => t.k_pitch,
             Self::Decay => t.k_decay,
             Self::Bass => t.k_bass,

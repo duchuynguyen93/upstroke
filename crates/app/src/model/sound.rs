@@ -54,12 +54,21 @@ impl Model {
         let Some(sound) = catalog::base_sound(&self.settings, &selection) else {
             return;
         };
+        // While comparing, a pick is a change of side: nothing is written.
+        if let Some(compare) = &mut self.compare {
+            compare.pick(selection, sound);
+            self.show_active_side(preview, cx);
+            return;
+        }
         self.settings.selected = selection;
         self.sound_changed(sound, preview, cx);
         self.sync_tray_sounds();
     }
 
     fn sound_changed(&mut self, sound: Sound, preview: bool, cx: &mut Context<Self>) {
+        if let Some(compare) = &mut self.compare {
+            compare.edit(sound.clone());
+        }
         self.settings.sound = sound;
         self.bank_error = None;
         if let Some(engine) = &self.engine {
@@ -127,6 +136,9 @@ impl Model {
             sound: self.settings.sound.clone(),
         });
         self.settings.selected = Selection::Custom(id);
+        if let Some(compare) = &mut self.compare {
+            compare.saved_as(Selection::Custom(id));
+        }
         self.sync_tray_sounds();
         self.save_soon(cx);
         cx.notify();
@@ -146,6 +158,13 @@ impl Model {
     }
 
     pub fn delete_custom(&mut self, id: u64, cx: &mut Context<Self>) {
+        if self
+            .compare
+            .as_ref()
+            .is_some_and(|c| c.uses(&Selection::Custom(id)))
+        {
+            self.end_compare(cx);
+        }
         self.settings.custom.retain(|c| c.id != id);
         if self.settings.selected == Selection::Custom(id) {
             self.select(Selection::default(), false, cx);
@@ -208,6 +227,7 @@ impl Model {
         };
         self.bank_rate = rate;
         let job = Job {
+            selection: self.settings.selected.clone(),
             sound: self.settings.sound.clone(),
             rate,
             preview,
@@ -217,22 +237,59 @@ impl Model {
         }
     }
 
+    /// Start building a side of the compare that has no bank, if nothing else is building.
+    pub(super) fn fill_slots(&mut self, cx: &mut Context<Self>) {
+        if self.jobs.is_idle()
+            && let Some(job) = self.slot_job()
+            && let Some(job) = self.jobs.submit(job)
+        {
+            run_jobs(job, cx);
+        }
+    }
+
+    fn slot_job(&self) -> Option<Job> {
+        // No engine, no rate to build for.
+        self.engine.as_ref()?;
+        let (selection, sound) = self.compare.as_ref()?.missing(self.bank_rate)?;
+        Some(Job {
+            selection: selection.clone(),
+            sound: sound.clone(),
+            rate: self.bank_rate,
+            preview: false,
+        })
+    }
+
+    /// The build after the finished one: a waiting request, else a side still without a bank.
+    fn next_build(&mut self) -> Option<Job> {
+        if let Some(job) = self.jobs.next_job() {
+            return Some(job);
+        }
+        let job = self.slot_job()?;
+        self.jobs.submit(job)
+    }
+
     fn finish_job(&mut self, job: &Job, bank: Result<Bank, PackError>, cx: &mut Context<Self>) {
+        // A build for the other side of a compare only fills that side.
+        let wanted = job.selection == self.settings.selected || job.sound == self.settings.sound;
+        let bank = bank.map(Arc::new);
+        if let Some(compare) = &mut self.compare {
+            compare.built(&job.sound, job.rate, bank.as_ref().ok().map(Arc::clone));
+        }
         match bank {
             Ok(bank) => {
-                if let Some(engine) = &self.engine {
-                    engine.set_bank(Arc::new(bank));
+                if wanted {
+                    self.install(job.sound.clone(), bank);
                 }
                 if job.preview {
                     if self.jobs.superseded() {
                         self.jobs.keep_preview();
-                    } else {
+                    } else if wanted {
                         self.play_preview(cx);
                     }
                 }
             }
             Err(e) => {
-                if !self.jobs.superseded() {
+                if wanted && !self.jobs.superseded() {
                     self.bank_error = Some(e.to_string());
                     cx.notify();
                 }
@@ -240,8 +297,19 @@ impl Model {
         }
     }
 
+    pub(super) fn install(&mut self, sound: Sound, bank: Arc<Bank>) {
+        if let Some(engine) = &self.engine {
+            engine.set_bank(Arc::clone(&bank));
+        }
+        self.installed = Some((sound, bank));
+    }
+
     /// Press and release F, J and space, from the window's queue.
-    fn play_preview(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn play_preview(&mut self, cx: &mut Context<Self>) {
+        // The listen test is already playing.
+        if self.listening.is_some() {
+            return;
+        }
         self.preview += 1;
         let this_preview = self.preview;
         for key in PREVIEW_KEYS {
@@ -267,8 +335,17 @@ impl Model {
         .detach();
     }
 
-    /// Light a key and play it from the window (preview and mouse).
-    fn send(&mut self, key: Key, down: bool) {
+    /// End a running preview and unlight its keys. No release is played: it would be heard as
+    /// three clacks before whatever comes next.
+    pub(super) fn cancel_preview(&mut self) {
+        self.preview += 1;
+        for key in PREVIEW_KEYS {
+            self.shared.light(key, false);
+        }
+    }
+
+    /// Light a key and play it from the window (preview, mouse and listen test).
+    pub(super) fn send(&mut self, key: Key, down: bool) {
         self.shared.light(key, down);
         if self.shared.audible()
             && let Some(sender) = &mut self.pointer
@@ -284,6 +361,7 @@ impl Model {
     pub fn pointer_down(&mut self, key: Key) {
         self.pointer_up();
         self.held = Some(key);
+        self.shared.interrupt();
         self.send(key, true);
     }
 
@@ -330,7 +408,7 @@ fn run_jobs(first: Job, cx: &mut Context<Model>) {
             }
             let rest = BUILD_SPACING.saturating_sub(started.elapsed());
             cx.background_executor().timer(rest).await;
-            match this.update(cx, |m, _| m.jobs.next_job()) {
+            match this.update(cx, |m, _| m.next_build()) {
                 Ok(Some(next)) => job = next,
                 _ => break,
             }

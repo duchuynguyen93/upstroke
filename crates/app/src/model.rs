@@ -1,6 +1,7 @@
 //! The app's state and everything that outlives the window: settings, engine, key listener, menu
 //! bar item. Views only read it and call its methods.
 
+mod listening;
 mod sound;
 mod system;
 
@@ -11,11 +12,12 @@ use std::time::{Duration, Instant};
 use gpui_kit::*;
 use upstroke_engine::{Engine, KeySender, OutputDevice, Status};
 use upstroke_platform::{Listener, OutputFacts};
-use upstroke_sound::{Key, Source};
+use upstroke_sound::{Bank, Key, Sound, Source};
 use upstroke_ui::theme;
 
 use crate::args::{Args, Tab};
 use crate::catalog;
+use crate::compare::Compare;
 use crate::demo;
 use crate::listen::{Shared, Typing};
 use crate::os::{self, Tray};
@@ -61,6 +63,13 @@ pub struct Model {
     facts_for: Option<String>,
     secure_since: Option<Instant>,
     held: Option<Key>,
+    /// The bank in use and the sound it was built from.
+    installed: Option<(Sound, Arc<Bank>)>,
+    pub compare: Option<Compare<Arc<Bank>>>,
+    /// Keys the running listen test holds down; `None` when no test runs.
+    listening: Option<Vec<Key>>,
+    /// Which run of the listen test is current.
+    test_run: u64,
     preview: u64,
     save: u64,
 }
@@ -116,6 +125,10 @@ impl Model {
             facts_for: None,
             secure_since: None,
             held: None,
+            installed: None,
+            compare: None,
+            listening: None,
+            test_run: 0,
             preview: 0,
             save: 0,
             settings,
@@ -124,6 +137,7 @@ impl Model {
             model.status = demo::status();
             model.facts = demo::facts();
             model.devices = vec![demo::device()];
+            model.demo_states(args, cx);
         } else {
             model.start_tray();
             model.start_engine(cx);
@@ -137,6 +151,7 @@ impl Model {
     }
 
     pub fn window_closed(&mut self) {
+        self.stop_listening();
         self.shared.set_watching(false);
         self.held = None;
     }

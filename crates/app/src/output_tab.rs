@@ -26,7 +26,7 @@ pub fn view(view: &MainView, cx: &mut Context<MainView>) -> AnyElement {
         .flex_col()
         .gap(theme::S16)
         .child(two_columns(left, right))
-        .child(about(cx))
+        .child(about(view.model.clone(), cx))
         .into_any_element()
 }
 
@@ -201,7 +201,7 @@ fn appearance(view: &MainView, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-fn about(cx: &mut Context<MainView>) -> impl IntoElement + use<> {
+fn about(model: Entity<Model>, cx: &mut Context<MainView>) -> impl IntoElement + use<> {
     let t = texts::t();
     let weak = cx.weak_entity();
     div()
@@ -228,6 +228,10 @@ fn about(cx: &mut Context<MainView>) -> impl IntoElement + use<> {
                         )))),
                 )
                 .child(div().text_role(Role::Caption).child(t.attribution)),
+        )
+        .child(
+            Button::new("guide", t.guide_faq)
+                .on_click(move |_, _, cx| model.update(cx, |m, cx| m.open_guide(false, cx))),
         )
         .child(
             Button::new("licences", t.licences).on_click(move |_, window, cx| {

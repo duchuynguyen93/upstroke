@@ -20,6 +20,8 @@ icons!(
     "folder-plus",
     "info",
     "pencil",
+    "play",
+    "square",
     "trash-2",
     "triangle-alert",
     "x",

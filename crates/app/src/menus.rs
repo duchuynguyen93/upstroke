@@ -3,9 +3,10 @@
 use gpui_kit::component::input::{Copy as CopyText, Cut, Paste, SelectAll};
 use gpui_kit::*;
 
+use crate::model::AppModel;
 use crate::texts;
 
-actions!(upstroke, [Quit, Minimise, CloseWindow]);
+actions!(upstroke, [Quit, Minimise, CloseWindow, OpenGuide]);
 
 /// Bind the shortcuts and put up the menu bar.
 pub fn init(cx: &mut App) {
@@ -17,6 +18,10 @@ pub fn init(cx: &mut App) {
     });
     cx.on_action(|_: &Minimise, cx| {
         on_active_window(cx, |window| window.minimize_window());
+    });
+    cx.on_action(|_: &OpenGuide, cx| {
+        let model = cx.global::<AppModel>().0.clone();
+        model.update(cx, |m, cx| m.open_guide(false, cx));
     });
     cx.bind_keys(bindings());
     set_menu_bar(cx);
@@ -64,6 +69,7 @@ pub fn set_menu_bar(cx: &App) {
             MenuItem::action(t.bar_minimise, Minimise),
             MenuItem::action(t.bar_close, CloseWindow),
         ]),
+        Menu::new(t.bar_help).items([MenuItem::action(t.guide_faq, OpenGuide)]),
     ]);
 }
 

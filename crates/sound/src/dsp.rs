@@ -222,6 +222,52 @@ pub fn tone(x: &mut [f32], rate: u32, bass: f32, mid: f32, treble: f32) {
     }
 }
 
+/// Weight for small speakers, `amount` 0..1: lift the low end they can still play, tame the glare.
+pub fn thump(x: &mut [f32], rate: u32, amount: f32) {
+    if amount <= 0.0 {
+        return;
+    }
+    // Keeps the filters stable at very low sample rates.
+    let top = rate as f32 * 0.45;
+    Biquad::shelf(rate, 200.0, 10.0 * amount, false).run(x);
+    Biquad::bell(rate, 420.0, 3.0 * amount, 0.8).run(x);
+    Biquad::bell(rate, 3600f32.min(top), -5.0 * amount, 1.0).run(x);
+    Biquad::shelf(rate, 7000f32.min(top), -6.0 * amount, true).run(x);
+}
+
+/// Share of the clip's peak reached in its first millisecond.
+pub fn attack(x: &[f32], rate: u32) -> f32 {
+    let start = x.get(..rate as usize / 1000).unwrap_or(x);
+    peak(start) / peak(x).max(1e-9)
+}
+
+/// Raise the first millisecond (fading out over three more) until it reaches `want` of the clip's
+/// peak. The peak itself does not move.
+pub fn sharpen_attack(x: &mut [f32], rate: u32, want: f32) {
+    let now = attack(x, rate);
+    if now >= want || now <= 0.0 {
+        return;
+    }
+    let cap = want * peak(x);
+    let hold = rate as usize / 1000;
+    let lift = want / now - 1.0;
+    for (i, v) in x.iter_mut().take(hold * 4).enumerate() {
+        let fade = 1.0 - i.saturating_sub(hold) as f32 / (hold * 3) as f32;
+        let a = v.abs();
+        *v = v.signum() * (a * (1.0 + lift * fade)).min(a.max(cap));
+    }
+}
+
+/// Unchanged up to `knee`, then bends smoothly towards `max` and never passes it.
+pub fn soft_clip(v: f32, knee: f32, max: f32) -> f32 {
+    let a = v.abs();
+    if a <= knee {
+        return v;
+    }
+    let room = max - knee;
+    v.signum() * (knee + room * ((a - knee) / room).tanh()).min(max)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -35,6 +35,15 @@ pub fn settings() -> Settings {
     s
 }
 
+/// A `--sound` or `--compare` id.
+pub fn selection(id: &str) -> Selection {
+    match id {
+        "custom" => Selection::Custom(1),
+        "pack" => Selection::Pack("demo-pack".into()),
+        _ => Selection::Builtin(id.to_owned()),
+    }
+}
+
 /// `--sound <id>`.
 pub fn apply_args(args: &Args, s: &mut Settings) {
     if let Some(t) = args.theme {
@@ -44,11 +53,7 @@ pub fn apply_args(args: &Args, s: &mut Settings) {
         return;
     }
     if let Some(id) = &args.sound {
-        let selection = match id.as_str() {
-            "custom" => Selection::Custom(1),
-            "pack" => Selection::Pack("demo-pack".into()),
-            _ => Selection::Builtin(id.clone()),
-        };
+        let selection = selection(id);
         if let Some(sound) = catalog::base_sound(s, &selection) {
             s.selected = selection;
             s.sound = sound;

@@ -25,6 +25,9 @@ pub struct Shared {
     pub enabled: AtomicBool,
     pub muted: AtomicBool,
     watching: AtomicBool,
+    /// True only while a listen test runs and the person has not touched a key since it last
+    /// looked. No key and no count, just that one fact.
+    undisturbed: AtomicBool,
     lights: [AtomicU64; 4],
 }
 
@@ -32,6 +35,16 @@ impl Shared {
     /// Sounds are wanted now.
     pub fn audible(&self) -> bool {
         self.enabled.load(Ordering::Relaxed) && !self.muted.load(Ordering::Relaxed)
+    }
+
+    /// The person pressed something: a running listen test gives way.
+    pub fn interrupt(&self) {
+        self.undisturbed.store(false, Ordering::Relaxed);
+    }
+
+    /// For the listen test: whether it was interrupted since the last call.
+    pub fn take_interrupt(&self) -> bool {
+        !self.undisturbed.swap(true, Ordering::Relaxed)
     }
 
     pub fn light(&self, key: Key, down: bool) {
@@ -83,6 +96,9 @@ fn event_time(stamp: Option<u64>, now: u64) -> u64 {
 pub fn handler(shared: Arc<Shared>, sender: Typing) -> impl FnMut(RawKey) + Send + 'static {
     move |raw: RawKey| {
         shared.light(raw.key, raw.down);
+        if raw.down {
+            shared.interrupt();
+        }
         if shared.audible() {
             sender.lock().send(KeyEvent {
                 key: raw.key,
@@ -113,6 +129,16 @@ mod tests {
         assert!(!is_lit(&s.lights(), a));
         s.set_watching(false);
         assert_eq!(s.lights(), [0; 4]);
+    }
+
+    #[test]
+    fn a_listen_test_hears_of_typing_once() {
+        let s = Shared::default();
+        s.take_interrupt();
+        assert!(!s.take_interrupt());
+        s.interrupt();
+        assert!(s.take_interrupt());
+        assert!(!s.take_interrupt());
     }
 
     #[test]

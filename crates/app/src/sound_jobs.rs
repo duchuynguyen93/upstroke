@@ -2,8 +2,12 @@
 
 use upstroke_sound::Sound;
 
+use crate::settings::Selection;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Job {
+    /// The list entry it was built for.
+    pub selection: Selection,
     pub sound: Sound,
     pub rate: u32,
     /// Play a short preview once this sound is installed.
@@ -27,6 +31,11 @@ impl Coalescer {
             self.busy = true;
             Some(job)
         }
+    }
+
+    /// Nothing is running or waiting.
+    pub fn is_idle(&self) -> bool {
+        !self.busy
     }
 
     /// Whether a newer request is waiting (the running one is already out of date).
@@ -55,6 +64,7 @@ mod tests {
 
     fn job(rate: u32, preview: bool) -> Job {
         Job {
+            selection: Selection::default(),
             sound: Sound::default(),
             rate,
             preview,

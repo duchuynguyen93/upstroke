@@ -48,6 +48,10 @@ pub struct Args {
     pub modified: bool,
     /// `--dialog save|delete|licences` (demo)
     pub dialog: Option<String>,
+    /// `--listening` (demo): show the listen test running.
+    pub listening: bool,
+    /// `--compare <id>|none` (demo): show a compare with that sound as B, or without B.
+    pub compare: Option<String>,
 }
 
 pub fn parse(args: impl Iterator<Item = String>) -> Args {
@@ -60,6 +64,8 @@ pub fn parse(args: impl Iterator<Item = String>) -> Args {
             "--bottom" => out.bottom = true,
             "--modified" => out.modified = true,
             "--dialog" => out.dialog = it.next(),
+            "--listening" => out.listening = true,
+            "--compare" => out.compare = it.next(),
             "--lang" => {
                 out.lang = match it.next().as_deref() {
                     Some("vi") => Some(Lang::Vi),
@@ -107,6 +113,9 @@ mod tests {
         assert_eq!(a.tab, Some(Tab::Mix));
         assert_eq!(a.sound.as_deref(), Some("creamy"));
         assert_eq!(a.size, Some((900, 620)));
+        let b = parse_str("--demo --listening --compare creamy");
+        assert!(b.listening);
+        assert_eq!(b.compare.as_deref(), Some("creamy"));
     }
 
     #[test]

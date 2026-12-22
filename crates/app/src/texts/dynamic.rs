@@ -74,6 +74,22 @@ pub fn about_version(version: &str) -> String {
     format!("Upstroke {version}")
 }
 
+/// The online guide, at its part about importing when `import`.
+pub fn guide_url(import: bool) -> String {
+    const DOCS: &str = "https://github.com/duchuynguyen93/upstroke/blob/main/docs";
+    let (page, part) = tr!(
+        ("guide.vi.md", "#nh%E1%BA%ADp-g%C3%B3i-ti%E1%BA%BFng"),
+        ("guide.md", "#import-a-sound-pack")
+    );
+    let part = if import { part } else { "" };
+    format!("{DOCS}/{page}{part}")
+}
+
+/// Chip of one side of the compare.
+pub fn compare_side(letter: &str, name: &str) -> String {
+    format!("{letter}  {name}")
+}
+
 pub fn confirm_delete(name: &str) -> String {
     tr!(
         format!("“{name}” sẽ bị xoá và không lấy lại được."),

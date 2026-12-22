@@ -54,12 +54,11 @@ impl Model {
                 .await;
             let started = this.update(cx, |m, cx| match bank {
                 Ok(bank) => {
-                    let (engine, typing, pointer) = Engine::start(
-                        m.config(),
-                        Arc::new(bank),
-                        m.settings.sound.mix,
-                        m.settings.volume,
-                    );
+                    let bank = Arc::new(bank);
+                    // A fallback bank is not the sound that was asked for.
+                    m.installed = error.is_none().then(|| (sound.clone(), Arc::clone(&bank)));
+                    let (engine, typing, pointer) =
+                        Engine::start(m.config(), bank, m.settings.sound.mix, m.settings.volume);
                     m.engine = Some(engine);
                     m.typing = Some(Arc::new(Mutex::new(typing)));
                     m.pointer = Some(pointer);
@@ -73,6 +72,7 @@ impl Model {
                     if m.settings.sound != sound {
                         m.rebuild(false, cx);
                     }
+                    m.fill_slots(cx);
                     cx.notify();
                 }
                 Err(e) => {
@@ -111,6 +111,13 @@ impl Model {
         if !self.demo {
             upstroke_platform::request_listen();
             upstroke_platform::open_listen_settings();
+        }
+    }
+
+    /// The online guide in the browser; the app itself fetches nothing.
+    pub fn open_guide(&self, import: bool, cx: &mut Context<Self>) {
+        if !self.demo {
+            cx.open_url(&texts::guide_url(import));
         }
     }
 
@@ -220,6 +227,9 @@ impl Model {
             let applied = this.update(cx, |m, cx| {
                 let muted = used && m.settings.quiet_on_mic;
                 if m.shared.muted.swap(muted, Ordering::Relaxed) != muted {
+                    if muted {
+                        m.stop_listening();
+                    }
                     cx.notify();
                 }
             });
@@ -246,6 +256,9 @@ impl Model {
     }
 
     pub fn set_enabled(&mut self, on: bool, cx: &mut Context<Self>) {
+        if !on {
+            self.stop_listening();
+        }
         self.settings.enabled = on;
         self.shared.enabled.store(on, Ordering::Relaxed);
         if let Some(tray) = &mut self.tray {
