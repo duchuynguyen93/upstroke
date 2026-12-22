@@ -10,7 +10,7 @@ pub struct Preset {
     pub sound: Sound,
 }
 
-pub const DEFAULT_ID: &str = "deep_thock";
+pub const DEFAULT_ID: &str = "cherrymx-black-pbt";
 
 fn preset(id: &'static str, timbre: Timbre, mix: Mix) -> Preset {
     Preset {

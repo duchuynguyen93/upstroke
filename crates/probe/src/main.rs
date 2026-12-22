@@ -43,7 +43,8 @@ mod mac {
         // SAFETY: valid event for the duration of the callback.
         let e = unsafe { ev.as_ref() };
         if ty == CGEventType::KeyDown
-            && CGEvent::integer_value_field(Some(e), CGEventField::KeyboardEventKeycode) == KEY as i64
+            && CGEvent::integer_value_field(Some(e), CGEventField::KeyboardEventKeycode)
+                == KEY as i64
         {
             STAMP.store(CGEvent::timestamp(Some(e)), Relaxed);
             // SAFETY: `user` is the leaked producer, used only by this thread.
@@ -60,7 +61,13 @@ mod mac {
             return;
         }
         let at = |q: f64| v[((v.len() - 1) as f64 * q) as usize];
-        println!("  {name}: p50 {:.2} p95 {:.2} max {:.2} ms (n={})", at(0.5), at(0.95), at(1.0), v.len());
+        println!(
+            "  {name}: p50 {:.2} p95 {:.2} max {:.2} ms (n={})",
+            at(0.5),
+            at(0.95),
+            at(1.0),
+            v.len()
+        );
     }
 
     pub fn run() {
@@ -69,7 +76,12 @@ mod mac {
         let (tx_tap, mut rx_raw) = rtrb::RingBuffer::<(u64, u64)>::new(64);
         std::thread::spawn(move || {
             // SAFETY: sets the QoS of the current thread.
-            unsafe { libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE, 0) };
+            unsafe {
+                libc::pthread_set_qos_class_self_np(
+                    libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE,
+                    0,
+                )
+            };
             let user = Box::into_raw(Box::new(tx_tap)) as *mut c_void;
             // SAFETY: callback and user pointer live for the whole process.
             let tap = unsafe {
@@ -86,14 +98,22 @@ mod mac {
             let src = CFMachPort::new_run_loop_source(None, Some(&tap), 0).expect("source");
             // SAFETY: constant provided by CoreFoundation.
             let mode = unsafe { kCFRunLoopCommonModes };
-            CFRunLoop::current().expect("loop").add_source(Some(&src), mode);
+            CFRunLoop::current()
+                .expect("loop")
+                .add_source(Some(&src), mode);
             CGEvent::tap_enable(&tap, true);
             CFRunLoop::run();
         });
         std::thread::sleep(Duration::from_millis(300));
-        let dev = cpal::default_host().default_output_device().expect("device");
+        let dev = cpal::default_host()
+            .default_output_device()
+            .expect("device");
         let cfg = dev.default_output_config().expect("config");
-        println!("{} {:?}", dev.id().map(|d| d.to_string()).unwrap_or_default(), cfg);
+        println!(
+            "{} {:?}",
+            dev.id().map(|d| d.to_string()).unwrap_or_default(),
+            cfg
+        );
         for frames in [16u32, 32, 64, 128, 256, 512] {
             while rx_tap.pop().is_ok() {}
             let mut sc = cfg.config();
@@ -117,7 +137,10 @@ mod mac {
                         }
                         out.fill(0.0);
                         let ts = info.timestamp();
-                        let d = ts.playback.saturating_duration_since(ts.callback).as_nanos() as u64;
+                        let d = ts
+                            .playback
+                            .saturating_duration_since(ts.callback)
+                            .as_nanos() as u64;
                         while let Ok((p, tap)) = erx.pop() {
                             let _ = otx.push((p, tap, t, d, out.len() / ch));
                         }
@@ -168,6 +191,10 @@ mod mac {
             stats("tap->audio  ", b);
             stats("cb->playback", o);
         }
-        println!("event stamp vs clock: stamp={} now={}", STAMP.load(Relaxed), now());
+        println!(
+            "event stamp vs clock: stamp={} now={}",
+            STAMP.load(Relaxed),
+            now()
+        );
     }
 }

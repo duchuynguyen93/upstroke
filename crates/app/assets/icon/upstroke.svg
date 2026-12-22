@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Graphite rounded square on the macOS icon grid. -->
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="#1F2023"/>
+  <rect x="102" y="102" width="820" height="820" rx="184" fill="none" stroke="#35373C" stroke-width="4"/>
+  <!-- Keycap: shadow, sides, front face, top face. -->
+  <rect x="232" y="268" width="560" height="560" rx="92" fill="#101113"/>
+  <rect x="232" y="232" width="560" height="560" rx="92" fill="#3A3D43"/>
+  <path d="M300 678 H724 L766 764 Q746 792 700 792 H324 Q278 792 258 764 Z" fill="#2F3136"/>
+  <rect x="290" y="256" width="444" height="428" rx="72" fill="#51545C"/>
+  <!-- Cross stem. -->
+  <path d="M478 356 h68 a8 8 0 0 1 8 8 v64 h64 a8 8 0 0 1 8 8 v68 a8 8 0 0 1 -8 8 h-64 v64 a8 8 0 0 1 -8 8 h-68 a8 8 0 0 1 -8 -8 v-64 h-64 a8 8 0 0 1 -8 -8 v-68 a8 8 0 0 1 8 -8 h64 v-64 a8 8 0 0 1 8 -8 z" fill="#B9A6F2"/>
+</svg>

@@ -5,6 +5,8 @@ macOS first; the core is portable Rust.
 
 > Chú thích: dự án này ra đời để phục vụ việc combat với 2 thằng đồng nghiệp là fan của Man Đần =))
 
+![Upstroke, dark](docs/screenshots/dark.png)
+
 ## What it does
 
 - Plays a key-down and a key-up sound for every key, in any app.
