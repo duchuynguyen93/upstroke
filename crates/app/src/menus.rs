@@ -1,4 +1,4 @@
-//! The macOS menu bar and its shortcuts. Adapted from duchuynguyen93/assay menus.rs (MIT).
+//! The shortcuts, and the macOS menu bar. Adapted from duchuynguyen93/assay menus.rs (MIT).
 
 use gpui_kit::component::input::{Copy as CopyText, Cut, Paste, SelectAll};
 use gpui_kit::*;
@@ -23,7 +23,7 @@ pub fn init(cx: &mut App) {
         let model = cx.global::<AppModel>().0.clone();
         model.update(cx, |m, cx| m.open_guide(false, cx));
     });
-    cx.bind_keys(bindings());
+    cx.bind_keys(bindings(cfg!(target_os = "macos")));
     set_menu_bar(cx);
 }
 
@@ -38,16 +38,17 @@ fn on_active_window(cx: &mut App, f: impl FnOnce(&mut Window) + 'static) {
 }
 
 /// `KeyBinding` panics on a keystroke it cannot parse, so a test builds these.
-fn bindings() -> Vec<KeyBinding> {
-    if cfg!(target_os = "macos") {
-        vec![
-            KeyBinding::new("cmd-q", Quit, None),
-            KeyBinding::new("cmd-w", CloseWindow, None),
-            KeyBinding::new("cmd-m", Minimise, None),
-        ]
+fn bindings(mac: bool) -> Vec<KeyBinding> {
+    let [quit, close, minimise] = if mac {
+        ["cmd-q", "cmd-w", "cmd-m"]
     } else {
-        vec![KeyBinding::new("ctrl-q", Quit, None)]
-    }
+        ["ctrl-q", "ctrl-w", "ctrl-m"]
+    };
+    vec![
+        KeyBinding::new(quit, Quit, None),
+        KeyBinding::new(close, CloseWindow, None),
+        KeyBinding::new(minimise, Minimise, None),
+    ]
 }
 
 /// (Re)build the menu bar in the current language. macOS only.
@@ -77,6 +78,8 @@ pub fn set_menu_bar(cx: &App) {
 mod tests {
     #[test]
     fn every_shortcut_parses() {
-        assert!(!super::bindings().is_empty());
+        for mac in [true, false] {
+            assert_eq!(super::bindings(mac).len(), 3);
+        }
     }
 }

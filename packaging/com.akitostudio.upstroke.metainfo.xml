@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.akitostudio.upstroke</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Upstroke</name>
+  <summary>Mechanical keyboard sounds as you type</summary>
+  <summary xml:lang="vi">Tiếng bàn phím cơ khi bạn gõ</summary>
+  <description>
+    <p>Upstroke plays the sound of a mechanical keyboard for every key you press, in any program.
+      It has no network code, and the keys you press are never stored or sent.</p>
+    <p xml:lang="vi">Upstroke phát tiếng bàn phím cơ cho mỗi phím bạn gõ, ở mọi ứng dụng. Ứng
+      dụng không dùng mạng, phím bạn gõ không bao giờ được lưu hay gửi đi.</p>
+    <p>Reading keys needs the input group (Wayland and X11), or an X11 session.</p>
+  </description>
+  <launchable type="desktop-id">com.akitostudio.upstroke.desktop</launchable>
+  <developer id="com.akitostudio">
+    <name>Akito Studio</name>
+  </developer>
+  <url type="homepage">https://github.com/duchuynguyen93/upstroke</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

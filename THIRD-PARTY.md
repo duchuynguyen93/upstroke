@@ -13,6 +13,7 @@ when it loads them.
 
 Direct dependencies, with the licence each crate declares:
 
+- Linux only: evdev (Apache-2.0 OR MIT), x11rb (MIT OR Apache-2.0), ksni (Unlicense)
 - Apache-2.0: gpui-kit, gpui-component, gpui-base, gpui-pre (GPUI), cpal
 - MIT OR Apache-2.0: rtrb, serde, serde_json, parking_lot, dirs, log, env_logger, sys-locale,
   thiserror, libc, png, tray-icon

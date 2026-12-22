@@ -31,6 +31,8 @@ pub fn open(cx: &mut App) {
             traffic_light_position: mac.then(|| point(theme::TRAFFIC_X, theme::TRAFFIC_Y)),
         }),
         window_min_size: Some(min),
+        // Ties the window to the desktop file, for its name and icon.
+        app_id: cfg!(target_os = "linux").then(|| "com.akitostudio.upstroke".to_owned()),
         ..Default::default()
     };
     let opened = gpui_kit::open_window(options, cx, |window, cx| {

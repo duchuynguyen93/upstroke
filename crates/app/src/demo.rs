@@ -80,11 +80,20 @@ pub fn status() -> Status {
 pub fn device() -> OutputDevice {
     OutputDevice {
         id: "demo".to_owned(),
-        name: "MacBook Pro Speakers".to_owned(),
+        name: if cfg!(target_os = "macos") {
+            "MacBook Pro Speakers"
+        } else {
+            "Speakers"
+        }
+        .to_owned(),
     }
 }
 
 pub fn facts() -> OutputFacts {
+    // Only the macOS code reads the output device, so a demo elsewhere must not show its numbers.
+    if !cfg!(target_os = "macos") {
+        return OutputFacts::default();
+    }
     OutputFacts {
         transport: Transport::BuiltIn,
         hardware_ms: Some(17.4),

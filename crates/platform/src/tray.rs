@@ -1,5 +1,5 @@
-//! Tray (menu bar) icon and menu. Real on Windows and macOS through `tray-icon`, a stand-in
-//! elsewhere. Create it on the main thread; the app reads events with [`Tray::poll`] and supplies
+//! Tray (menu bar) icon and menu. Real on Windows and macOS through `tray-icon`, on Linux through
+//! `ksni`, a stand-in elsewhere. Create it on the main thread; the app reads events with [`Tray::poll`] and supplies
 //! every visible string ([`TrayLabels`]).
 //!
 //! Adapted from duchuynguyen93/timbre `crates/platform/src/tray.rs` (MIT, same author).
@@ -9,10 +9,23 @@ mod native;
 #[cfg(any(windows, target_os = "macos"))]
 pub use native::Tray;
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+pub use linux::Tray;
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 mod unported;
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub use unported::Tray;
+
+#[cfg(not(target_os = "linux"))]
+impl Tray {
+    /// Whether the icon is on screen right now. Only a Linux desktop can lack a tray.
+    pub fn visible(&self) -> bool {
+        true
+    }
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum TrayError {

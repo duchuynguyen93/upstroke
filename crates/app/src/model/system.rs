@@ -21,6 +21,8 @@ use crate::{view, window};
 const SECURE_AFTER: Duration = Duration::from_secs(2);
 /// Ticks between the once-a-second jobs.
 const SECOND: u32 = 5;
+/// Gives this user read access to the keyboards on Linux, after the next login.
+const INPUT_GROUP_COMMAND: &str = "sudo usermod -aG input $USER";
 impl Model {
     fn config(&self) -> Config {
         Config {
@@ -107,8 +109,17 @@ impl Model {
         }
     }
 
-    pub fn request_permission(&mut self) {
+    /// Whether the app keeps running once its window is closed: only if there is a way back.
+    pub(crate) fn stays_when_closed(&self) -> bool {
+        !cfg!(target_os = "linux") || self.tray.as_ref().is_some_and(Tray::visible)
+    }
+
+    pub fn request_permission(&mut self, cx: &mut Context<Self>) {
         if !self.demo {
+            // Linux has no prompt: hand over the command, never run it.
+            if cfg!(target_os = "linux") {
+                cx.write_to_clipboard(ClipboardItem::new_string(INPUT_GROUP_COMMAND.to_owned()));
+            }
             upstroke_platform::request_listen();
             upstroke_platform::open_listen_settings();
         }
@@ -124,6 +135,12 @@ impl Model {
     pub fn restart(&mut self, cx: &mut Context<Self>) {
         if !self.demo {
             self.save_now();
+            // The mounted AppImage is gone after quitting: start the image file itself.
+            if cfg!(target_os = "linux")
+                && let Some(image) = std::env::var_os("APPIMAGE")
+            {
+                cx.set_restart_path(image.into());
+            }
             cx.restart();
         }
     }
@@ -144,6 +161,9 @@ impl Model {
 
     fn tick(&mut self, n: u32, cx: &mut Context<Self>) {
         self.poll_tray(cx);
+        if self.instance.as_ref().is_some_and(|i| i.show_requested()) {
+            cx.defer(window::open);
+        }
         let second = n.is_multiple_of(SECOND);
         let visible = self.shared.watching();
         if second {
@@ -339,12 +359,7 @@ impl Model {
     pub(super) fn start_tray(&mut self) {
         let sounds = self.tray_sounds();
         let selected = catalog::key_of(&self.settings.selected);
-        match Tray::new(
-            crate::assets::TRAY_ICON_PNG,
-            &tray_labels(),
-            &sounds,
-            &selected,
-        ) {
+        match Tray::new(os::TRAY_ICON, &tray_labels(), &sounds, &selected) {
             Ok(tray) => {
                 tray.set_enabled(self.settings.enabled);
                 self.tray = Some(tray);

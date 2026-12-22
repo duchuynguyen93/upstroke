@@ -13,6 +13,8 @@ pub use dynamic::*;
 
 use crate::settings::LangPref;
 
+/// Picks the wording of a string that names something only one system has.
+const MAC: bool = cfg!(target_os = "macos");
 pub const APP_NAME: &str = "Upstroke";
 pub const NO_DATA: &str = "—";
 /// Name of the made-up saved sound of `--demo`.
@@ -144,11 +146,17 @@ strings! {
     st_error: "Có lỗi", "Error";
     warn_wireless: "Bluetooth và AirPlay thường trễ thêm 100–250 ms. Nên dùng tai nghe cắm dây hoặc loa trong máy.", "Bluetooth and AirPlay typically add 100–250 ms. Use wired headphones or the built-in speakers.";
     warn_virtual: "Đang ra thiết bị ảo: âm thanh đi qua một phần mềm khác trước khi đến loa.", "Virtual output: sound passes through another app first.";
-    secure_note: "Đang có ô nhập mật khẩu nên macOS giấu phím với mọi ứng dụng.", "A password field is open, so macOS hides keys from every app.";
+    secure_note:
+        if MAC { "Đang có ô nhập mật khẩu nên macOS giấu phím với mọi ứng dụng." } else { "Đang có ô nhập mật khẩu nên hệ thống giấu phím với mọi ứng dụng." },
+        if MAC { "A password field is open, so macOS hides keys from every app." } else { "A password field is open, so the system hides keys from every app." };
 
-    perm_text: "macOS cần quyền Input Monitoring để Upstroke biết KHI NÀO bạn gõ phím. Phím bạn gõ không bao giờ được lưu hay gửi đi.", "macOS asks for Input Monitoring so Upstroke knows WHEN a key is pressed. Keys are never stored or sent.";
+    perm_text:
+        if MAC { "macOS cần quyền Input Monitoring để Upstroke biết KHI NÀO bạn gõ phím. Phím bạn gõ không bao giờ được lưu hay gửi đi." } else { "Upstroke cần được phép biết KHI NÀO bạn gõ phím. Phím bạn gõ không bao giờ được lưu hay gửi đi." },
+        if MAC { "macOS asks for Input Monitoring so Upstroke knows WHEN a key is pressed. Keys are never stored or sent." } else { "Upstroke needs to know WHEN a key is pressed. Keys are never stored or sent." };
     perm_allow: "Cho phép…", "Allow…";
-    restart_text: "Đã có quyền nhưng chưa nghe được phím. Hãy thoát rồi mở lại ứng dụng.", "Permission is granted but keys still cannot be heard. Quit and reopen the app.";
+    restart_text:
+        if MAC { "Đã có quyền nhưng chưa nghe được phím. Hãy thoát rồi mở lại ứng dụng." } else { "Chưa nghe được phím. Hãy thoát rồi mở lại ứng dụng." },
+        if MAC { "Permission is granted but keys still cannot be heard. Quit and reopen the app." } else { "Keys cannot be heard. Quit and reopen the app." };
     restart: "Thoát và mở lại", "Quit and reopen";
 
     tab_switch: "Switch", "Switch";
@@ -207,14 +215,18 @@ strings! {
     lat_balanced: "Cân bằng · 128", "Balanced · 128";
     lat_saver: "Tiết kiệm · 512", "Saver · 512";
     idle: "Nghỉ khi không gõ", "Sleep when idle";
-    idle_hint: "Luồng âm thanh đang chạy giữ Mac thức và tốn một ít pin.", "A running stream keeps the Mac awake and uses a little power.";
+    idle_hint:
+        if MAC { "Luồng âm thanh đang chạy giữ Mac thức và tốn một ít pin." } else { "Luồng âm thanh đang chạy giữ máy thức và tốn một ít pin." },
+        if MAC { "A running stream keeps the Mac awake and uses a little power." } else { "A running stream keeps the computer awake and uses a little power." };
     idle_15s: "15 giây", "15 s";
     idle_1m: "1 phút", "1 min";
     idle_5m: "5 phút", "5 min";
     idle_never: "Không", "Never";
     quiet_mic: "Im khi micro đang dùng", "Quiet while the mic is in use";
     autostart: "Mở khi đăng nhập", "Start at login";
-    autostart_unbundled: "Chỉ dùng được với bản Upstroke.app.", "Only works from Upstroke.app.";
+    autostart_unbundled:
+        if MAC { "Chỉ dùng được với bản Upstroke.app." } else { "Chỉ dùng được với bản đã cài đặt." },
+        if MAC { "Only works from Upstroke.app." } else { "Only works from the installed app." };
     hide_dock: "Ẩn biểu tượng ở Dock", "Hide the Dock icon";
     language: "Ngôn ngữ", "Language";
     theme: "Giao diện", "Appearance";
@@ -235,6 +247,9 @@ strings! {
     cancel: "Huỷ", "Cancel";
     close: "Đóng", "Close";
     dismiss: "Bỏ qua", "Dismiss";
+
+    perm_text_linux: "Để nghe được lúc bạn gõ, thêm bạn vào nhóm input: sudo usermod -aG input $USER, rồi đăng xuất và đăng nhập lại. Lưu ý: khi đó mọi chương trình bạn chạy đều đọc được bàn phím. Upstroke không lưu hay gửi phím.", "To hear you type, add yourself to the input group: sudo usermod -aG input $USER, then log out and in. Note: this lets every program you run read the keyboard. Upstroke never stores or sends keys.";
+    perm_copy: "Sao chép lệnh", "Copy command";
 }
 
 #[cfg(test)]

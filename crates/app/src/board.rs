@@ -9,6 +9,20 @@ use upstroke_ui::{Cap, Keyboard};
 use crate::listen;
 use crate::view::MainView;
 
+/// The layout is a Mac's; other systems have other names for the same keys.
+fn label(mac: &'static str) -> &'static str {
+    if cfg!(target_os = "macos") {
+        return mac;
+    }
+    match mac {
+        "cmd" => "win",
+        "opt" => "alt",
+        "delete" => "backspace",
+        "return" => "enter",
+        other => other,
+    }
+}
+
 impl MainView {
     pub fn keyboard(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let viewport = window.viewport_size();
@@ -22,7 +36,7 @@ impl MainView {
             .iter()
             .map(|shape| Cap {
                 id: shape.key.0,
-                label: shape.label.into(),
+                label: label(shape.label).into(),
                 x: shape.x,
                 y: shape.y,
                 w: shape.w,
