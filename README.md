@@ -7,6 +7,8 @@ macOS first; the core is portable Rust.
 
 ![Upstroke, dark](docs/screenshots/dark.png)
 
+![Upstroke, light, in Vietnamese](docs/screenshots/light.png)
+
 ## What it does
 
 - Plays a key-down and a key-up sound for every key, in any app.
