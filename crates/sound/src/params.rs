@@ -137,6 +137,8 @@ pub struct Mix {
     pub width: f32,
     /// Room reflections.
     pub room: f32,
+    /// Recorded sounds start at the loud contact instead of the light touch 10-35 ms before it.
+    pub tight: bool,
 }
 
 impl Default for Mix {
@@ -152,6 +154,7 @@ impl Default for Mix {
             dynamics: 0.4,
             width: 0.5,
             room: 0.12,
+            tight: true,
         }
     }
 }
@@ -160,6 +163,8 @@ impl Default for Mix {
 #[serde(rename_all = "snake_case")]
 pub enum Source {
     Synth(Timbre),
+    /// Built-in recording, an id from [`crate::presets::RECORDED`].
+    Recorded(String),
     /// Folder of an imported pack.
     Pack(PathBuf),
 }
@@ -182,7 +187,11 @@ impl Default for Sound {
 }
 
 fn unit(v: &mut f32) {
-    *v = if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.5 };
+    *v = if v.is_finite() {
+        v.clamp(0.0, 1.0)
+    } else {
+        0.5
+    };
 }
 
 fn within(v: &mut f32, limit: f32) {

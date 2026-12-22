@@ -1,6 +1,8 @@
 //! Built-in sounds. Names are descriptive on purpose: no switch-maker trademarks.
 
-use crate::params::{CapMaterial as C, Mix, PlateMaterial as P, Sound, Source, SwitchKind as K, Timbre};
+use crate::params::{
+    CapMaterial as C, Mix, PlateMaterial as P, Sound, Source, SwitchKind as K, Timbre,
+};
 
 pub struct Preset {
     /// Stable id, stored in settings and used as the key of the translated name.
@@ -57,7 +59,37 @@ pub fn all() -> Vec<Preset> {
     list
 }
 
+/// A built-in recording of a real keyboard (Mechvibes, CC BY 4.0, see `packs/`).
+pub struct Recorded {
+    pub id: &'static str,
+    pub name: &'static str,
+}
+
+const fn rec(id: &'static str, name: &'static str) -> Recorded {
+    Recorded { id, name }
+}
+
+pub const RECORDED: &[Recorded] = &[
+    rec("cherrymx-black-pbt", "CherryMX Black, PBT"),
+    rec("cherrymx-black-abs", "CherryMX Black, ABS"),
+    rec("cherrymx-red-abs", "CherryMX Red, ABS"),
+    rec("cherrymx-brown-pbt", "CherryMX Brown, PBT"),
+    rec("cherrymx-brown-abs", "CherryMX Brown, ABS"),
+    rec("cherrymx-blue-pbt", "CherryMX Blue, PBT"),
+    rec("cherrymx-blue-abs", "CherryMX Blue, ABS"),
+    rec("topre-purple-hybrid-pbt", "Topre Purple Hybrid, PBT"),
+    rec("eg-crystal-purple", "EG Crystal Purple"),
+    rec("eg-oreo", "EG Oreo"),
+];
+
+/// Built-in sound by id, synthesised or recorded.
 pub fn by_id(id: &str) -> Option<Sound> {
+    if RECORDED.iter().any(|r| r.id == id) {
+        return Some(Sound {
+            source: Source::Recorded(id.to_owned()),
+            mix: Mix::default(),
+        });
+    }
     all().into_iter().find(|p| p.id == id).map(|p| p.sound)
 }
 
