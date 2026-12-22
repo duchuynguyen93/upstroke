@@ -72,7 +72,7 @@ pub fn run() {
         cx.on_window_closed(move |cx, _| {
             if cx.windows().is_empty() {
                 closed.update(cx, |m, _| m.window_closed());
-                if demo {
+                if demo || !closed.read(cx).stays_when_closed() {
                     cx.quit();
                 }
             }

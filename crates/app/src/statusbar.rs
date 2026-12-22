@@ -147,9 +147,14 @@ impl MainView {
 
         let top = if !m.permission {
             let allow = self.model.clone();
-            Banner::new(t.perm_text)
-                .action(t.perm_allow, move |_, _, cx| {
-                    allow.update(cx, |m, _| m.request_permission());
+            let (text, button) = if cfg!(target_os = "linux") {
+                (t.perm_text_linux, t.perm_copy)
+            } else {
+                (t.perm_text, t.perm_allow)
+            };
+            Banner::new(text)
+                .action(button, move |_, _, cx| {
+                    allow.update(cx, |m, cx| m.request_permission(cx));
                 })
                 .into_any_element()
         } else if m.listen_error.is_some() {

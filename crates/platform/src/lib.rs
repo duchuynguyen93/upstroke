@@ -1,6 +1,9 @@
 //! Every operating-system call that is not audio output, behind neutral types.
 
+#[cfg(unix)]
+mod instance;
 mod keymap;
+mod linuxlogic;
 pub mod tray;
 mod winlogic;
 
@@ -14,9 +17,14 @@ mod windows;
 #[cfg(windows)]
 use windows as sys;
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+use linux as sys;
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 mod unported;
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 use unported as sys;
 
 use upstroke_sound::Key;
@@ -61,14 +69,14 @@ pub struct Instance {
 }
 
 impl Instance {
-    /// Whether a second start has asked for the window since the last call (Windows only).
+    /// Whether a second start has asked for the window since the last call (never on macOS).
     pub fn show_requested(&self) -> bool {
         self.inner.show_requested()
     }
 }
 
-/// `None` when another copy is already running and this one should exit. Only Windows checks:
-/// macOS never starts a second copy of an app bundle.
+/// `None` when another copy is already running and this one should exit. macOS does not
+/// check: it never starts a second copy of an app bundle.
 pub fn claim_instance() -> Option<Instance> {
     sys::claim_instance().map(|inner| Instance { inner })
 }

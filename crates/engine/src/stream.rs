@@ -81,7 +81,29 @@ fn buffer_size(wanted: u32, supported: &SupportedBufferSize) -> BufferSize {
     }
 }
 
-/// Build (and with `play`, start) a stream, with the system buffer size if the wanted one fails.
+/// Sizes to try, best first, ending with the system's own. ALSA devices can refuse a size inside
+/// the range they advertise, so with `step_up` the next ones up are tried before giving up.
+fn buffer_sizes(wanted: u32, supported: &SupportedBufferSize, step_up: bool) -> Vec<BufferSize> {
+    /// Beyond this the system's own size is as good.
+    const STEP_LIMIT: u32 = 1024;
+    let mut sizes = vec![buffer_size(wanted, supported)];
+    if step_up
+        && let SupportedBufferSize::Range { max, .. } = supported
+        && let Some(&BufferSize::Fixed(first)) = sizes.first()
+    {
+        let mut next = first.saturating_mul(2);
+        while next > 0 && next <= STEP_LIMIT.min(*max) {
+            sizes.push(BufferSize::Fixed(next));
+            next = next.saturating_mul(2);
+        }
+    }
+    if sizes.first() != Some(&BufferSize::Default) {
+        sizes.push(BufferSize::Default);
+    }
+    sizes
+}
+
+/// Build (and with `play`, start) a stream, with a larger buffer size if the wanted one fails.
 pub(crate) fn open(
     target: &Target,
     frames: u32,
@@ -99,14 +121,19 @@ pub(crate) fn open(
         }
         Ok::<_, cpal::Error>(stream)
     };
-    let size = buffer_size(frames, target.config.buffer_size());
-    attempt(size).or_else(|e| {
-        if size == BufferSize::Default {
-            return Err(e);
-        }
-        log::warn!("buffer of {frames} frames refused, using the system size: {e}");
-        attempt(BufferSize::Default)
-    })
+    let mut sizes = buffer_sizes(
+        frames,
+        target.config.buffer_size(),
+        cfg!(target_os = "linux"),
+    )
+    .into_iter();
+    let mut result = attempt(sizes.next().unwrap_or(BufferSize::Default));
+    for size in sizes {
+        let Err(e) = &result else { break };
+        log::warn!("buffer of {frames} frames refused, trying {size:?}: {e}");
+        result = attempt(size);
+    }
+    result
 }
 
 fn build(
@@ -251,6 +278,21 @@ mod tests {
         });
         assert_eq!(blocks, [4, 4, 2]);
         assert_eq!(out, [i16::MAX; 10]);
+    }
+
+    #[test]
+    fn refused_sizes_step_up_before_the_system_size() {
+        use BufferSize::{Default, Fixed};
+        let range = SupportedBufferSize::Range { min: 48, max: 300 };
+        assert_eq!(
+            buffer_sizes(32, &range, true),
+            [Fixed(48), Fixed(96), Fixed(192), Default]
+        );
+        assert_eq!(buffer_sizes(32, &range, false), [Fixed(48), Default]);
+        assert_eq!(
+            buffer_sizes(32, &SupportedBufferSize::Unknown, true),
+            [Default]
+        );
     }
 
     #[test]

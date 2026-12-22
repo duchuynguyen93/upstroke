@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::slider::{SliderEvent, SliderState};
+use gpui_kit::component::{TitleBar, window_border};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use upstroke_ui::theme::{self, Scheme};
@@ -247,7 +248,7 @@ impl Render for MainView {
         let tabs = self.tabs(cx);
         let panel = self.tab_panel(cx);
         let dialog = self.dialog_layer(cx);
-        div()
+        let content = div()
             .size_full()
             .flex()
             .flex_row()
@@ -275,6 +276,29 @@ impl Render for MainView {
                     .child(div().flex_none().px(theme::S20).pb(theme::S8).child(tabs))
                     .child(panel),
             )
-            .children(dialog)
+            .children(dialog);
+        // GNOME on Wayland leaves the title bar, the buttons and the resize edges to the program.
+        let own_frame = cfg!(target_os = "linux")
+            && matches!(window.window_decorations(), Decorations::Client { .. });
+        if !own_frame {
+            return content.into_any_element();
+        }
+        window_border()
+            .child(
+                div()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .font_family(theme::FONT)
+                    .text_color(theme::text())
+                    .child(
+                        TitleBar::new()
+                            .bg(theme::frame())
+                            .border_color(theme::line())
+                            .child("Upstroke"),
+                    )
+                    .child(div().flex_1().min_h_0().child(content)),
+            )
+            .into_any_element()
     }
 }

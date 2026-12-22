@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Upstroke
+Comment=Mechanical keyboard sounds as you type
+Comment[vi]=Tiếng bàn phím cơ khi bạn gõ
+Exec=upstroke
+Icon=com.akitostudio.upstroke
+Terminal=false
+Categories=AudioVideo;Audio;Utility;
+StartupWMClass=com.akitostudio.upstroke

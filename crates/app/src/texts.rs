@@ -247,6 +247,9 @@ strings! {
     cancel: "Huỷ", "Cancel";
     close: "Đóng", "Close";
     dismiss: "Bỏ qua", "Dismiss";
+
+    perm_text_linux: "Để nghe được lúc bạn gõ, thêm bạn vào nhóm input: sudo usermod -aG input $USER, rồi đăng xuất và đăng nhập lại. Lưu ý: khi đó mọi chương trình bạn chạy đều đọc được bàn phím. Upstroke không lưu hay gửi phím.", "To hear you type, add yourself to the input group: sudo usermod -aG input $USER, then log out and in. Note: this lets every program you run read the keyboard. Upstroke never stores or sends keys.";
+    perm_copy: "Sao chép lệnh", "Copy command";
 }
 
 #[cfg(test)]

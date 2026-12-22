@@ -1,0 +1,78 @@
+# Tests, packages and smoke-starts the Linux build. It publishes nothing.
+# Adapted from duchuynguyen93/assay (MIT).
+name: linux
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Linux libraries and tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends $(cat scripts/linux/apt-build.txt) \
+            imagemagick
+      - uses: dtolnay/rust-toolchain@1.99.1
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --locked
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Package (deb, AppImage)
+        run: scripts/package-linux.sh
+      - name: Check the packages
+        run: |
+          set -euo pipefail
+          dpkg-deb -I dist/Upstroke-*-amd64.deb
+          dpkg-deb -c dist/Upstroke-*-amd64.deb
+          test -x dist/Upstroke-*-x86_64.AppImage
+          # The deb Depends line is hand-written: show what the binary really links against.
+          objdump -p target/release/upstroke | grep NEEDED
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-linux
+          path: dist/Upstroke-*
+          if-no-files-found: error
+          retention-days: 14
+      - name: Install the deb and a virtual display
+        run: |
+          sudo apt-get install -y --no-install-recommends ./dist/Upstroke-*-amd64.deb \
+            xvfb openbox weston mesa-vulkan-drivers fonts-dejavu-core dbus-x11
+      - name: Draw the window (deb, then AppImage)
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          mkdir -p shots
+          app=$(ls dist/Upstroke-*-x86_64.AppImage)
+          shot() {
+            out=$1
+            shift
+            xvfb-run -a -s "-screen 0 1440x900x24" scripts/ci/screenshot-linux.sh "$out" "$@"
+          }
+          shot shots/linux-deb.png /usr/bin/upstroke --demo --lang en
+          shot shots/linux-appimage.png "$app" --demo --lang vi --theme dark
+          shot shots/linux-permission.png /usr/bin/upstroke --demo --lang vi --no-permission
+      - name: Draw the window on Wayland, with its own title bar
+        continue-on-error: true
+        run: |
+          export XDG_RUNTIME_DIR=$(mktemp -d)
+          WESTON=1 xvfb-run -a -s "-screen 0 1440x900x24" scripts/ci/screenshot-linux.sh \
+            shots/linux-wayland.png /usr/bin/upstroke --demo --lang en
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot-linux
+          path: shots/*.png
+          if-no-files-found: ignore
+          retention-days: 14
