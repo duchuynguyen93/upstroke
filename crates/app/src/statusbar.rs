@@ -79,7 +79,10 @@ fn status_strip(m: &Model) -> Div {
                 .gap(theme::S4)
                 .text_role(Role::Body)
                 .text_color(theme::text_muted())
-                .child(SharedString::from(texts::key_to_speaker(l.total_ms())))
+                .child(SharedString::from(match (l.total_ms(), l.app_ms()) {
+                    (None, Some(ms)) => texts::app_delay(ms),
+                    (total, _) => texts::key_to_speaker(total),
+                }))
                 .child(icon("info", theme::ICON_S, theme::text_muted()))
                 .tooltip(move |window, cx| Tooltip::new(detail.clone()).build(window, cx)),
         )

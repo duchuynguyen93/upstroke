@@ -41,3 +41,16 @@ pub fn set_dock_visible(_visible: bool) {}
 pub fn bundled() -> bool {
     false
 }
+
+/// The system already keeps one copy of an app (or it is not handled here).
+pub struct Instance;
+
+impl Instance {
+    pub fn show_requested(&self) -> bool {
+        false
+    }
+}
+
+pub fn claim_instance() -> Option<Instance> {
+    Some(Instance)
+}

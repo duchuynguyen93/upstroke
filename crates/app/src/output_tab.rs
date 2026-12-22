@@ -147,20 +147,24 @@ fn toggles(view: &MainView, cx: &App) -> AnyElement {
         accent,
         Model::set_quiet_on_mic,
     );
-    let dock = toggle(
-        view,
-        "hide-dock",
-        m.settings.hide_dock,
-        accent,
-        Model::set_hide_dock,
-    );
+    // Only macOS has a Dock.
+    let dock = cfg!(target_os = "macos").then(|| {
+        let switch = toggle(
+            view,
+            "hide-dock",
+            m.settings.hide_dock,
+            accent,
+            Model::set_hide_dock,
+        );
+        FieldRow::new(t.hide_dock, switch)
+    });
     div()
         .flex()
         .flex_col()
         .gap(theme::S4)
         .child(FieldRow::new(t.quiet_mic, quiet))
         .child(autostart)
-        .child(FieldRow::new(t.hide_dock, dock))
+        .children(dock)
         .into_any_element()
 }
 

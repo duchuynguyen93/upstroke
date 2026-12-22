@@ -27,8 +27,13 @@ icons!(
     "x",
 );
 
-/// Menu bar template icon (black with alpha).
-pub const TRAY_ICON_PNG: &[u8] = include_bytes!("../assets/icon/tray.png");
+/// Tray icon. macOS: a template (black with alpha). Windows draws it as it is, and black would
+/// vanish on a dark taskbar, so it gets the coloured app icon.
+pub const TRAY_ICON_PNG: &[u8] = if cfg!(windows) {
+    include_bytes!("../assets/icon/tray-windows.png")
+} else {
+    include_bytes!("../assets/icon/tray.png")
+};
 
 /// Main font (Inter, OFL).
 const FONTS: [(&str, &[u8]); 1] = [("Inter", include_bytes!("../assets/fonts/Inter.ttf"))];

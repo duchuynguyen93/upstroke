@@ -100,5 +100,8 @@ mod tests {
         assert!(unique(WINDOWS_EXTENDED.iter().map(|p| p.0)));
         assert_eq!(windows(0x1C, false), Some(0x28));
         assert_eq!(windows(0x1C, true), Some(0x58));
+        // The made-up left Ctrl of AltGr must stay silent; Right Alt itself sounds.
+        assert_eq!(windows(0x21D, false), None);
+        assert_eq!(windows(0x38, true), Some(0xE6));
     }
 }

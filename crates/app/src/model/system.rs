@@ -144,6 +144,9 @@ impl Model {
 
     fn tick(&mut self, n: u32, cx: &mut Context<Self>) {
         self.poll_tray(cx);
+        if self.instance.as_ref().is_some_and(|i| i.show_requested()) {
+            cx.defer(window::open);
+        }
         let second = n.is_multiple_of(SECOND);
         let visible = self.shared.watching();
         if second {

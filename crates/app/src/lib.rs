@@ -39,6 +39,14 @@ use crate::model::{AppModel, Model};
 pub fn run() {
     env_logger::init();
     let args = args::parse(std::env::args().skip(1));
+    // A demo is only photographed and may run beside the real app.
+    let instance = match args.demo {
+        true => None,
+        false => match upstroke_platform::claim_instance() {
+            Some(instance) => Some(instance),
+            None => return,
+        },
+    };
     let mut saved = match &args.demo {
         true => demo::settings(),
         false => settings::Settings::load(settings::settings_path().as_deref()),
@@ -46,7 +54,7 @@ pub fn run() {
     demo::apply_args(&args, &mut saved);
     texts::set_lang(args.lang.unwrap_or_else(|| texts::resolve(saved.language)));
 
-    // Explicit: closing the window keeps the app in the menu bar.
+    // Explicit: closing the window keeps the app in the menu bar or notification area.
     let app = gpui_kit::application()
         .with_assets(assets::Assets)
         .with_quit_mode(QuitMode::Explicit);
@@ -57,6 +65,7 @@ pub fn run() {
         menus::init(cx);
         view::apply_theme(saved.theme, cx.window_appearance(), cx);
         let model = cx.new(|cx| Model::new(&args, saved, cx));
+        model.update(cx, |m, _| m.instance = instance);
         cx.set_global(AppModel(model.clone()));
         let demo = args.demo;
         let closed = model.clone();

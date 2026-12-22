@@ -111,6 +111,14 @@ pub fn sound_failed(reason: &str) -> String {
     )
 }
 
+/// Said instead of [`key_to_speaker`] where the speaker's own delay is unknown, so the number is not taken for the whole.
+pub fn app_delay(ms: f32) -> String {
+    tr!(
+        format!("Trễ trong app khoảng {ms:.1} ms, chưa tính loa"),
+        format!("App delay about {ms:.1} ms, speakers not included")
+    )
+}
+
 /// Status strip line.
 pub fn key_to_speaker(ms: Option<f32>) -> String {
     match ms {

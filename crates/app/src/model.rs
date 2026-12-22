@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::*;
 use upstroke_engine::{Engine, KeySender, OutputDevice, Status};
-use upstroke_platform::{Listener, OutputFacts};
+use upstroke_platform::{Instance, Listener, OutputFacts};
 use upstroke_sound::{Bank, Key, Sound, Source};
 use upstroke_ui::theme;
 
@@ -57,6 +57,7 @@ pub struct Model {
     pointer: Option<KeySender>,
     listener: Option<Listener>,
     tray: Option<Tray>,
+    pub(crate) instance: Option<Instance>,
     jobs: Coalescer,
     /// Sample rate of the latest bank asked for.
     bank_rate: u32,
@@ -120,6 +121,7 @@ impl Model {
             pointer: None,
             listener: None,
             tray: None,
+            instance: None,
             jobs: Coalescer::default(),
             bank_rate: 0,
             facts_for: None,

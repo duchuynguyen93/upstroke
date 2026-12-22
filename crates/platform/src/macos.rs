@@ -11,3 +11,16 @@ pub use system::{
     secure_input_active, set_autostart, set_dock_visible,
 };
 pub use tap::{Listener, listen};
+
+/// The system already keeps one copy of an app (or it is not handled here).
+pub struct Instance;
+
+impl Instance {
+    pub fn show_requested(&self) -> bool {
+        false
+    }
+}
+
+pub fn claim_instance() -> Option<Instance> {
+    Some(Instance)
+}

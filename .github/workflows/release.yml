@@ -1,0 +1,146 @@
+# Builds the Windows installer and portable zip as workflow artifacts. It publishes nothing: the
+# release is made by hand. Adapted from duchuynguyen93/assay (MIT).
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.99.1
+      - uses: Swatinem/rust-cache@v2
+      - name: Version
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $cargo = Get-Content Cargo.toml -Raw
+          if ($cargo -notmatch '(?m)^version = "([^"]+)"') {
+            Write-Error "version not found in Cargo.toml"
+            exit 1
+          }
+          $ver = $Matches[1]
+          if ($env:REF_TYPE -eq 'tag' -and $env:TAG -ne "v$ver") {
+            Write-Error "tag $env:TAG does not match Cargo.toml version $ver"
+            exit 1
+          }
+          "ver=$ver" >> $env:GITHUB_OUTPUT
+      - run: cargo build --release --locked -p upstroke-app
+      - name: Installer
+        env:
+          VER: ${{ steps.version.outputs.ver }}
+        run: |
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DAppVersion=$env:VER" installer\upstroke.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Smoke test installer (install, run, update over a running app, uninstall)
+        env:
+          VER: ${{ steps.version.outputs.ver }}
+        run: |
+          # No --demo here: the test needs the real "running" mutex.
+          $setup = (Resolve-Path "dist\Upstroke-$env:VER-windows-setup.exe").Path
+          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Upstroke'
+          $exe = "$installDir\upstroke.exe"
+          $settings = Join-Path $env:APPDATA 'Upstroke'
+          $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          $uninst = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{CAE41325-A7BE-45BF-A567-6C8CFAA4B609}_is1'
+          $silent = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
+          function Start-Silent([string]$file) {
+            # -PassThru + WaitForExit(ms), not -Wait: -Wait would also wait for child processes.
+            $p = Start-Process -FilePath $file -ArgumentList $silent -PassThru
+            $null = $p.Handle  # keep the handle so ExitCode is not empty
+            return $p
+          }
+          try {
+            $p = Start-Silent $setup
+            if (-not $p.WaitForExit(180000)) { throw "install did not finish in 180 s" }
+            if ($p.ExitCode -ne 0) { throw "install exit code $($p.ExitCode)" }
+            if (-not (Test-Path $exe)) { throw "upstroke.exe not installed" }
+            if (-not (Test-Path $uninst)) { throw "uninstall entry missing" }
+
+            # The app stays up, and a second start exits by itself.
+            $app = Start-Process -FilePath $exe -PassThru
+            Start-Sleep -Seconds 8
+            if ($app.HasExited) { throw "upstroke exited early" }
+            $second = Start-Process -FilePath $exe -PassThru
+            if (-not $second.WaitForExit(15000)) { throw "a second start did not exit" }
+            if ($app.HasExited) { throw "the second start closed the first" }
+
+            # Install over the running app: the installer must wait, not finish early.
+            $p2 = Start-Silent $setup
+            Start-Sleep -Seconds 3
+            if ($p2.HasExited) { throw "installer exited while Upstroke was running (code $($p2.ExitCode))" }
+            Stop-Process -Id $app.Id -Force
+            if (-not $p2.WaitForExit(60000)) { throw "installer did not finish within 60 s after Upstroke exited" }
+            if ($p2.ExitCode -ne 0) { throw "update install exit code $($p2.ExitCode)" }
+
+            # Uninstall removes the program and the Run value and keeps the settings.
+            New-ItemProperty -Path $runKey -Name Upstroke -Value "`"$exe`"" -PropertyType String -Force | Out-Null
+            New-Item -ItemType Directory -Force $settings | Out-Null
+            Set-Content "$settings\keep.txt" 'keep'
+            $u = Start-Silent "$installDir\unins000.exe"
+            if (-not $u.WaitForExit(120000)) { throw "uninstall did not finish in 120 s" }
+            if ($u.ExitCode -ne 0) { throw "uninstall exit code $($u.ExitCode)" }
+            $deadline = (Get-Date).AddSeconds(30)
+            while (((Test-Path $installDir) -or (Test-Path $uninst)) -and (Get-Date) -lt $deadline) {
+              Start-Sleep -Milliseconds 500
+            }
+            if (Test-Path $installDir) { throw "install folder still exists: $(Get-ChildItem $installDir -Name)" }
+            if (Test-Path $uninst) { throw "uninstall entry left behind" }
+            if ((Get-ItemProperty $runKey).PSObject.Properties.Name -contains 'Upstroke') { throw "Run value left behind" }
+            if (-not (Test-Path "$settings\keep.txt")) { throw "uninstall removed the settings" }
+            Write-Host "installer smoke test passed"
+          }
+          finally {
+            Get-Process -Name upstroke -ErrorAction SilentlyContinue | Stop-Process -Force
+          }
+      - name: Portable zip
+        env:
+          VER: ${{ steps.version.outputs.ver }}
+        run: |
+          $files = @('target\release\upstroke.exe', 'LICENSE', 'THIRD-PARTY.md', 'README.md')
+          Compress-Archive -Path $files -DestinationPath "dist\Upstroke-$env:VER-windows-portable.zip" -Force
+      - name: Screenshot (demo data)
+        continue-on-error: true
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $p = Start-Process -FilePath target\release\upstroke.exe -ArgumentList '--demo', '--lang', 'en' -PassThru
+          Start-Sleep -Seconds 12
+          $b = [System.Windows.Forms.SystemInformation]::PrimaryMonitorSize
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+          New-Item -ItemType Directory -Force shots | Out-Null
+          $bmp.Save("$PWD\shots\windows.png")
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-windows
+          path: dist/Upstroke-*-windows-*
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot-windows
+          path: shots/*.png
+          if-no-files-found: ignore
+          retention-days: 14

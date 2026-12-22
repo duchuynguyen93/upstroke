@@ -2,6 +2,7 @@
 
 mod keymap;
 pub mod tray;
+mod winlogic;
 
 #[cfg(target_os = "macos")]
 mod macos;
@@ -52,6 +53,24 @@ pub fn listen(on_key: impl FnMut(RawKey) + Send + 'static) -> Result<Listener, L
     Ok(Listener {
         _inner: sys::listen(Box::new(on_key))?,
     })
+}
+
+/// Held by the running app for as long as it lives.
+pub struct Instance {
+    inner: sys::Instance,
+}
+
+impl Instance {
+    /// Whether a second start has asked for the window since the last call (Windows only).
+    pub fn show_requested(&self) -> bool {
+        self.inner.show_requested()
+    }
+}
+
+/// `None` when another copy is already running and this one should exit. Only Windows checks:
+/// macOS never starts a second copy of an app bundle.
+pub fn claim_instance() -> Option<Instance> {
+    sys::claim_instance().map(|inner| Instance { inner })
 }
 
 /// May this process listen to keys (macOS Input Monitoring)?
@@ -105,7 +124,7 @@ pub fn autostart_enabled() -> bool {
     sys::autostart_enabled()
 }
 
-/// Start at login, or stop doing so. Fails outside an app bundle.
+/// Start at login, or stop doing so. On macOS it fails outside an app bundle.
 pub fn set_autostart(on: bool) -> Result<(), String> {
     sys::set_autostart(on)
 }
@@ -115,7 +134,7 @@ pub fn set_dock_visible(visible: bool) {
     sys::set_dock_visible(visible);
 }
 
-/// Whether the executable runs from an app bundle (always false outside macOS).
+/// Whether this copy may start at login: an app bundle on macOS, any copy on Windows.
 pub fn bundled() -> bool {
     sys::bundled()
 }

@@ -55,10 +55,14 @@ impl MainView {
             .bg(theme::frame())
             .border_r_1()
             .border_color(theme::line())
-            // Room for the traffic lights.
+            // Room for the traffic lights; elsewhere only a margin.
             .child(
                 div()
-                    .h(theme::HEADER_H)
+                    .h(if cfg!(target_os = "macos") {
+                        theme::HEADER_H
+                    } else {
+                        theme::S8
+                    })
                     .flex_none()
                     .flex()
                     .child(self.drag_area("drag-sidebar", cx)),

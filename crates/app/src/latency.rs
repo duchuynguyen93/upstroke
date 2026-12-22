@@ -15,6 +15,11 @@ impl Latency {
     pub fn total_ms(&self) -> Option<f32> {
         Some(self.pickup_ms? + self.buffer_ms? + self.hardware_ms?)
     }
+
+    /// The app's own share, for systems that do not tell the speaker's delay.
+    pub fn app_ms(&self) -> Option<f32> {
+        Some(self.pickup_ms? + self.buffer_ms?)
+    }
 }
 
 pub fn latency(status: &Status, facts: &OutputFacts) -> Latency {

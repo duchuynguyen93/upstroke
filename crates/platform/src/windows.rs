@@ -1,4 +1,5 @@
-//! Windows: a low-level keyboard hook. The rest is not ported yet.
+//! Windows: a low-level keyboard hook, start at login, microphone use and the single instance.
+//! Output facts are not read: WASAPI is COM, which `windows-sys` does not cover.
 
 use std::cell::RefCell;
 use std::ptr;
@@ -6,18 +7,40 @@ use std::sync::mpsc;
 use std::thread::JoinHandle;
 
 use upstroke_sound::Key;
-use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+use windows_sys::Win32::Foundation::{
+    CloseHandle, ERROR_ALREADY_EXISTS, ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, GetLastError, HANDLE,
+    LPARAM, LRESULT, WAIT_OBJECT_0, WPARAM,
+};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::System::Registry::{
+    HKEY, HKEY_CURRENT_USER, KEY_READ, REG_SZ, RRF_RT_REG_QWORD, RRF_RT_REG_SZ, RegCloseKey,
+    RegDeleteKeyValueW, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, RegSetKeyValueW,
+};
 use windows_sys::Win32::System::Threading::{
-    GetCurrentThread, GetCurrentThreadId, SetThreadPriority, THREAD_PRIORITY_HIGHEST,
+    CreateEventW, CreateMutexW, GetCurrentThread, GetCurrentThreadId, SetEvent, SetThreadPriority,
+    THREAD_PRIORITY_HIGHEST, WaitForSingleObject,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, GetMessageW, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_UP, MSG,
-    PM_NOREMOVE, PeekMessageW, PostThreadMessageW, SetWindowsHookExW, UnhookWindowsHookEx,
-    WH_KEYBOARD_LL, WM_QUIT,
+    ASFW_ANY, AllowSetForegroundWindow, CallNextHookEx, GetMessageW, HC_ACTION, KBDLLHOOKSTRUCT,
+    LLKHF_EXTENDED, LLKHF_INJECTED, LLKHF_UP, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW,
+    SetWindowsHookExW, UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_QUIT,
 };
 
+use crate::winlogic::{self, KeyFilter};
 use crate::{ListenError, OutputFacts, RawKey, keymap};
+
+const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+const RUN_VALUE: &str = "Upstroke";
+const MICROPHONE_KEY: &str =
+    r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone";
+/// installer/upstroke.iss waits for this mutex: the names must match.
+const MUTEX_NAME: &str = "UpstrokeRunning";
+/// Set by a second start to ask the first for its window.
+const SHOW_NAME: &str = "UpstrokeShow";
+
+fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(std::iter::once(0)).collect()
+}
 
 pub fn request_listen() {}
 
@@ -27,32 +50,206 @@ pub fn secure_input_active() -> bool {
     false
 }
 
-pub fn microphone_in_use() -> bool {
-    false
-}
-
 pub fn output_facts(_uid: Option<&str>) -> OutputFacts {
     OutputFacts::default()
 }
 
-pub fn autostart_enabled() -> bool {
-    false
-}
-
-pub fn set_autostart(_on: bool) -> Result<(), String> {
-    Err("Open at login is not supported on Windows yet".into())
-}
-
 pub fn set_dock_visible(_visible: bool) {}
 
+/// There are no app bundles: any copy of the executable may start at login.
 pub fn bundled() -> bool {
-    false
+    true
+}
+
+/// An open registry key, closed on drop.
+struct RegKey(HKEY);
+
+impl RegKey {
+    fn open(path: &str) -> Option<Self> {
+        let path = wide(path);
+        let mut key: HKEY = ptr::null_mut();
+        // SAFETY: `path` is NUL-terminated and `key` is valid for writes.
+        let status =
+            unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, path.as_ptr(), 0, KEY_READ, &raw mut key) };
+        (status == ERROR_SUCCESS).then_some(Self(key))
+    }
+
+    /// Name of the subkey at `index`, NUL-terminated; `None` past the last one.
+    fn subkey(&self, index: u32) -> Option<[u16; 256]> {
+        // A key name is at most 255 characters.
+        let mut name = [0u16; 256];
+        let mut len = 256u32;
+        // SAFETY: the key is open and `name` holds `len` characters; the rest is not asked for.
+        let status = unsafe {
+            RegEnumKeyExW(
+                self.0,
+                index,
+                name.as_mut_ptr(),
+                &raw mut len,
+                ptr::null(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+            )
+        };
+        (status == ERROR_SUCCESS).then_some(name)
+    }
+
+    fn qword(&self, subkey: &[u16], value: &[u16]) -> Option<u64> {
+        let mut data = 0u64;
+        let mut size = 8u32;
+        // SAFETY: the key is open, both names are NUL-terminated and `data` holds `size` bytes.
+        let status = unsafe {
+            RegGetValueW(
+                self.0,
+                subkey.as_ptr(),
+                value.as_ptr(),
+                RRF_RT_REG_QWORD,
+                ptr::null_mut(),
+                (&raw mut data).cast(),
+                &raw mut size,
+            )
+        };
+        (status == ERROR_SUCCESS).then_some(data)
+    }
+}
+
+impl Drop for RegKey {
+    fn drop(&mut self) {
+        // SAFETY: opened by `open`, closed once.
+        unsafe { RegCloseKey(self.0) };
+    }
+}
+
+/// Whether any app listed under `path` is recording; a missing key means none.
+fn any_recording(path: &str) -> bool {
+    let Some(key) = RegKey::open(path) else {
+        return false;
+    };
+    let (start, stop) = (wide("LastUsedTimeStart"), wide("LastUsedTimeStop"));
+    (0..)
+        .map_while(|i| key.subkey(i))
+        .any(|app| winlogic::recording(key.qword(&app, &start), key.qword(&app, &stop)))
+}
+
+/// Read from the privacy settings' record of who used the microphone and when.
+pub fn microphone_in_use() -> bool {
+    // Store apps sit directly under the key, all others under `NonPackaged`.
+    any_recording(MICROPHONE_KEY) || any_recording(&format!(r"{MICROPHONE_KEY}\NonPackaged"))
+}
+
+fn exe_path() -> Result<String, String> {
+    std::env::current_exe()
+        .map_err(|e| e.to_string())?
+        .into_os_string()
+        .into_string()
+        .map_err(|path| format!("the program path is not valid Unicode: {path:?}"))
+}
+
+pub fn autostart_enabled() -> bool {
+    let (path, value) = (wide(RUN_KEY), wide(RUN_VALUE));
+    let mut data = [0u16; 2048];
+    let mut size = 4096u32;
+    // SAFETY: both names are NUL-terminated and `data` holds `size` bytes.
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            path.as_ptr(),
+            value.as_ptr(),
+            RRF_RT_REG_SZ,
+            ptr::null_mut(),
+            data.as_mut_ptr().cast(),
+            &raw mut size,
+        )
+    };
+    if status != ERROR_SUCCESS {
+        return false;
+    }
+    let len = data.iter().position(|&c| c == 0).unwrap_or(data.len());
+    exe_path().is_ok_and(|exe| winlogic::starts(&String::from_utf16_lossy(&data[..len]), &exe))
+}
+
+pub fn set_autostart(on: bool) -> Result<(), String> {
+    let (path, value) = (wide(RUN_KEY), wide(RUN_VALUE));
+    let status = if on {
+        let command = wide(&winlogic::run_command(&exe_path()?));
+        let bytes = u32::try_from(command.len() * 2).map_err(|e| e.to_string())?;
+        // SAFETY: the names are NUL-terminated and `command` holds `bytes` bytes.
+        unsafe {
+            RegSetKeyValueW(
+                HKEY_CURRENT_USER,
+                path.as_ptr(),
+                value.as_ptr(),
+                REG_SZ,
+                command.as_ptr().cast(),
+                bytes,
+            )
+        }
+    } else {
+        // SAFETY: both names are NUL-terminated.
+        unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, path.as_ptr(), value.as_ptr()) }
+    };
+    match status {
+        ERROR_SUCCESS => Ok(()),
+        // Turning off what was never on.
+        ERROR_FILE_NOT_FOUND if !on => Ok(()),
+        code => Err(std::io::Error::from_raw_os_error(code.cast_signed()).to_string()),
+    }
+}
+
+/// Holds the named mutex and event until dropped (or the process exits).
+pub struct Instance {
+    mutex: HANDLE,
+    show: HANDLE,
+}
+
+impl Instance {
+    /// Whether a second start has asked for the window since the last call.
+    pub fn show_requested(&self) -> bool {
+        // SAFETY: a null handle only makes the call fail; a zero timeout never blocks.
+        unsafe { WaitForSingleObject(self.show, 0) == WAIT_OBJECT_0 }
+    }
+}
+
+impl Drop for Instance {
+    fn drop(&mut self) {
+        for handle in [self.mutex, self.show] {
+            if !handle.is_null() {
+                // SAFETY: created by `claim_instance`, closed once.
+                unsafe { CloseHandle(handle) };
+            }
+        }
+    }
+}
+
+/// `None` when another copy already runs in this logon session; it is asked to show its window.
+pub fn claim_instance() -> Option<Instance> {
+    let (mutex_name, show_name) = (wide(MUTEX_NAME), wide(SHOW_NAME));
+    // Before the mutex, so whoever finds the mutex taken has an event to set. Auto-reset.
+    // SAFETY: the name is NUL-terminated; null attributes are the defaults.
+    let show = unsafe { CreateEventW(ptr::null(), 0, 0, show_name.as_ptr()) };
+    // SAFETY: as above.
+    let mutex = unsafe { CreateMutexW(ptr::null(), 0, mutex_name.as_ptr()) };
+    // SAFETY: reads the thread's last error, right after the call that set it.
+    let taken = !mutex.is_null() && unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
+    let instance = Instance { mutex, show };
+    if taken {
+        // This process was just started by the user, so it may pass the foreground on.
+        // SAFETY: no preconditions.
+        unsafe { AllowSetForegroundWindow(ASFW_ANY) };
+        // SAFETY: a null handle only makes the call fail.
+        unsafe { SetEvent(instance.show) };
+        return None;
+    }
+    if mutex.is_null() {
+        log::warn!("cannot create the running mutex; the installer will not wait for this app");
+    }
+    Some(instance)
 }
 
 struct Hook {
     on_key: Box<dyn FnMut(RawKey) + Send>,
-    /// Usages currently down, to filter auto-repeat.
-    down: [u64; 4],
+    filter: KeyFilter,
 }
 
 thread_local! {
@@ -101,7 +298,7 @@ pub fn listen(on_key: Box<dyn FnMut(RawKey) + Send>) -> Result<Listener, ListenE
 fn run(on_key: Box<dyn FnMut(RawKey) + Send>, ready: &mpsc::SyncSender<Result<u32, ListenError>>) {
     HOOK.set(Some(Hook {
         on_key,
-        down: [0; 4],
+        filter: KeyFilter::default(),
     }));
     // SAFETY: returns a pseudo handle for this thread.
     let this_thread = unsafe { GetCurrentThread() };
@@ -141,6 +338,12 @@ unsafe extern "system" fn procedure(code: i32, wparam: WPARAM, lparam: LPARAM) -
 }
 
 fn handle(event: &KBDLLHOOKSTRUCT) {
+    // Sounds follow the physical keys. Programs inject keys too: input methods such as Unikey
+    // retype accented letters, and their `VK_PACKET` events carry a character in `scanCode`.
+    if event.flags & LLKHF_INJECTED != 0 {
+        return;
+    }
+    // The extra left Ctrl that AltGr produces has scan code 0x21D, which is not in the table.
     let usage = u16::try_from(event.scanCode)
         .ok()
         .and_then(|scan| keymap::windows(scan, event.flags & LLKHF_EXTENDED != 0));
@@ -148,14 +351,8 @@ fn handle(event: &KBDLLHOOKSTRUCT) {
     let down = event.flags & LLKHF_UP == 0;
     HOOK.with_borrow_mut(|hook| {
         let Some(hook) = hook else { return };
-        let (word, bit) = (usize::from(usage / 64), 1u64 << (usage % 64));
-        if down && hook.down[word] & bit != 0 {
+        if !hook.filter.accept(usage, down, event.time) {
             return;
-        }
-        if down {
-            hook.down[word] |= bit;
-        } else {
-            hook.down[word] &= !bit;
         }
         // The hook time is a millisecond tick count, not the engine's clock.
         (hook.on_key)(RawKey {
