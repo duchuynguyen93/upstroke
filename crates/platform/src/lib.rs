@@ -1,6 +1,26 @@
 //! Every operating-system call that is not audio output, behind neutral types.
 
+mod keymap;
+pub mod tray;
+
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(target_os = "macos")]
+use macos as sys;
+
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use windows as sys;
+
+#[cfg(not(any(windows, target_os = "macos")))]
+mod unported;
+#[cfg(not(any(windows, target_os = "macos")))]
+use unported as sys;
+
 use upstroke_sound::Key;
+
+pub use tray::{Tray, TrayError, TrayEvent, TrayLabels};
 
 /// A key went down or up. Never carries characters. Auto-repeat is already filtered out.
 #[derive(Clone, Copy, Debug)]
@@ -23,28 +43,36 @@ pub enum ListenError {
 }
 
 /// Running listener; dropping it stops the thread.
-pub struct Listener {}
+pub struct Listener {
+    _inner: sys::Listener,
+}
 
 /// Start listening on a dedicated high-priority thread. `on_key` runs on that thread and must not block.
-pub fn listen(_on_key: impl FnMut(RawKey) + Send + 'static) -> Result<Listener, ListenError> {
-    Err(ListenError::Unsupported)
+pub fn listen(on_key: impl FnMut(RawKey) + Send + 'static) -> Result<Listener, ListenError> {
+    Ok(Listener {
+        _inner: sys::listen(Box::new(on_key))?,
+    })
 }
 
 /// May this process listen to keys (macOS Input Monitoring)?
 pub fn can_listen() -> bool {
-    false
+    sys::can_listen()
 }
 /// Show the system prompt (macOS shows it once).
-pub fn request_listen() {}
+pub fn request_listen() {
+    sys::request_listen();
+}
 /// Open the settings page with the permission switch.
-pub fn open_listen_settings() {}
+pub fn open_listen_settings() {
+    sys::open_listen_settings();
+}
 /// A password field (or Terminal's secure entry) is hiding keys from every app.
 pub fn secure_input_active() -> bool {
-    false
+    sys::secure_input_active()
 }
 /// Is any app recording from the default microphone?
 pub fn microphone_in_use() -> bool {
-    false
+    sys::microphone_in_use()
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -67,6 +95,27 @@ pub struct OutputFacts {
     pub hardware_ms: Option<f32>,
 }
 
-pub fn output_facts(_device_uid: Option<&str>) -> OutputFacts {
-    OutputFacts::default()
+/// Accepts a bare UID or a cpal device id (`coreaudio:<uid>`).
+pub fn output_facts(device_uid: Option<&str>) -> OutputFacts {
+    sys::output_facts(device_uid.map(|id| id.strip_prefix("coreaudio:").unwrap_or(id)))
+}
+
+/// Whether the app starts at login.
+pub fn autostart_enabled() -> bool {
+    sys::autostart_enabled()
+}
+
+/// Start at login, or stop doing so. Fails outside an app bundle.
+pub fn set_autostart(on: bool) -> Result<(), String> {
+    sys::set_autostart(on)
+}
+
+/// Show or hide the Dock icon. Main thread only; does nothing outside macOS.
+pub fn set_dock_visible(visible: bool) {
+    sys::set_dock_visible(visible);
+}
+
+/// Whether the executable runs from an app bundle (always false outside macOS).
+pub fn bundled() -> bool {
+    sys::bundled()
 }
