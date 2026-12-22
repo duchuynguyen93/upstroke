@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::slider::{SliderEvent, SliderState};
-use gpui_kit::component::{TitleBar, window_border};
+use gpui_kit::component::{TITLE_BAR_HEIGHT, TitleBar, window_paddings};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use upstroke_ui::theme::{self, Scheme};
@@ -236,6 +236,23 @@ impl MainView {
     }
 }
 
+/// GNOME on Wayland leaves the title bar and its buttons to the program. gpui-component's root
+/// already draws the border, the shadow and the resize edges.
+fn own_title_bar(window: &Window) -> bool {
+    cfg!(target_os = "linux") && matches!(window.window_decorations(), Decorations::Client { .. })
+}
+
+/// The window without a frame and title bar of its own.
+pub(crate) fn content_size(window: &Window) -> Size<Pixels> {
+    let mut size = window.viewport_size();
+    if own_title_bar(window) {
+        let frame = window_paddings(window);
+        size.width -= frame.left + frame.right;
+        size.height -= frame.top + frame.bottom + TITLE_BAR_HEIGHT;
+    }
+    size
+}
+
 impl Render for MainView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.model.read(cx).scroll_to_bottom {
@@ -277,28 +294,20 @@ impl Render for MainView {
                     .child(panel),
             )
             .children(dialog);
-        // GNOME on Wayland leaves the title bar, the buttons and the resize edges to the program.
-        let own_frame = cfg!(target_os = "linux")
-            && matches!(window.window_decorations(), Decorations::Client { .. });
-        if !own_frame {
+        if !own_title_bar(window) {
             return content.into_any_element();
         }
-        window_border()
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
             .child(
-                div()
-                    .size_full()
-                    .flex()
-                    .flex_col()
-                    .font_family(theme::FONT)
-                    .text_color(theme::text())
-                    .child(
-                        TitleBar::new()
-                            .bg(theme::frame())
-                            .border_color(theme::line())
-                            .child("Upstroke"),
-                    )
-                    .child(div().flex_1().min_h_0().child(content)),
+                TitleBar::new()
+                    .bg(theme::frame())
+                    .border_color(theme::line())
+                    .child(crate::texts::APP_NAME),
             )
+            .child(div().flex_1().min_h_0().child(content))
             .into_any_element()
     }
 }

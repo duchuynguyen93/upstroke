@@ -15,6 +15,7 @@ fn label(mac: &'static str) -> &'static str {
         return mac;
     }
     match mac {
+        "cmd" if cfg!(target_os = "linux") => "super",
         "cmd" => "win",
         "opt" => "alt",
         "delete" => "backspace",
@@ -25,7 +26,7 @@ fn label(mac: &'static str) -> &'static str {
 
 impl MainView {
     pub fn keyboard(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let viewport = window.viewport_size();
+        let viewport = crate::view::content_size(window);
         let unit = theme::key_unit(
             f32::from(viewport.width),
             f32::from(viewport.height),
